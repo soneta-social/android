@@ -1086,7 +1086,7 @@ public class LocaleController {
                 }
 
                 localizationExternal = new Localization.Builder()
-                    .addLocalization(stringMap)
+                    .addLocalization(SonetaBranding.rebrand(stringMap))
                     .build();
                 localizationExternalSize = calculateTranslatedCount(stringMap);
 
@@ -1385,7 +1385,7 @@ public class LocaleController {
                     localeValues.putAll(getLocaleFileStrings(localeInfo.getPathToFile()));
                 }
                 localizationExternal = new Localization.Builder()
-                    .addLocalization(localeValues)
+                    .addLocalization(SonetaBranding.rebrand(localeValues))
                     .build();
                 localizationExternalSize = calculateTranslatedCount(localeValues);
             }
@@ -3187,7 +3187,7 @@ public class LocaleController {
                         editor.commit();
 
                         localizationExternal = new Localization.Builder()
-                            .addLocalization(valuesToSet)
+                            .addLocalization(SonetaBranding.rebrand(valuesToSet))
                             .build();
                         localizationExternalSize = calculateTranslatedCount(valuesToSet);
 
@@ -4791,12 +4791,12 @@ public class LocaleController {
         if (BuildVars.USE_CLOUD_STRINGS && !isAppName) {
             value = localizationExternal.getByResNameOrResId(context, key, stringRes);
             if (value != null) {
-                return SonetaBranding.apply(key, stringRes, value);
+                return value;
             }
 
             value = localizationExternal.getByResName(fallback);
             if (value != null) {
-                return SonetaBranding.apply(fallback, 0, value);
+                return value;
             }
         }
 

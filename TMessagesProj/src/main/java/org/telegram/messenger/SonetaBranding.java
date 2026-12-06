@@ -1,131 +1,65 @@
 package org.telegram.messenger;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Soneta: rebrands cloud-langpack strings that talk about the app itself (permissions, updates,
- * storage) rather than about the Telegram network. Strings about the network and its services
- * (Telegram Premium, Passport, Stars, "anyone on Telegram") are left untouched.
- * Local resources carry the same replacements; this covers languages served only by the cloud.
+ * Soneta: rebrands cloud langpack strings, replacing "Telegram" with "Soneta" as they are loaded.
+ * Left as is: names of the network's services (Telegram Premium, Passport, Stars, Ads, ...),
+ * strings about the official clients, URLs and usernames, and inflected forms ("Telegramie").
  */
 public final class SonetaBranding {
+
+    public static final String BRAND = "Soneta";
 
     private SonetaBranding() {
     }
 
-    private static final Set<Integer> IDS = new HashSet<>(Arrays.asList(
-            R.string.ContactsPermissionAlert,
-            R.string.NotificationsPermissionAlertSubtitle,
-            R.string.ImportImportingInfo,
-            R.string.ClearingCacheDescription,
-            R.string.QRCodePermissionNoCameraWithHint,
-            R.string.AppUpdate,
-            R.string.AppUpdateBeta,
-            R.string.LocalDatabaseInfo,
-            R.string.ChangePasscodeInfo,
-            R.string.LiveLocationPausedText,
-            R.string.StorageUsageTelegram,
-            R.string.StorageUsageTelegramLess,
-            R.string.UpdateTelegram,
-            R.string.UpdateAppAlert,
-            R.string.AllowReadCall,
-            R.string.AllowReadCallAndLog,
-            R.string.AllowReadCallLog,
-            R.string.AllowFillNumber,
-            R.string.PermissionStorageWithHint,
-            R.string.PermissionNoAudioWithHint,
-            R.string.PermissionNoBluetoothWithHint,
-            R.string.PermissionNoAudioVideoWithHint,
-            R.string.PermissionNoCameraWithHint,
-            R.string.PermissionNoCameraMicVideo,
-            R.string.PermissionNoLocation,
-            R.string.PermissionNoLocationStory,
-            R.string.PermissionNoLocationFriends,
-            R.string.PermissionNoLocationNavigation,
-            R.string.PermissionNoContactsSharing,
-            R.string.PermissionNoContactsSaving,
-            R.string.PermissionNoStorageAvatar,
-            R.string.PermissionNoAudioStorageStory,
-            R.string.PermissionDrawAboveOtherApps,
-            R.string.PermissionDrawAboveOtherAppsGroupCall,
-            R.string.PermissionXiaomiLockscreen,
-            R.string.PermissionFSILockscreen,
-            R.string.PermissionBackgroundLocation,
-            R.string.VoipNeedMicPermissionWithHint,
-            R.string.VoipNeedMicCameraPermissionWithHint,
-            R.string.VoipNeedCameraPermission,
-            R.string.SdCardErrorDescription,
-            R.string.BrowserExternalRestricted,
-            R.string.BotLocationPermissionRequestDeniedApp,
-            R.string.AgeVerificationNeedCameraPermission,
-            R.string.UnsupportedBlockMessage,
-            R.string.UnsupportedMessageMessage,
-            R.string.Gift2ExportTONUpdateRequiredText
+    // Strings that must keep saying "Telegram": they are about the official apps.
+    private static final Set<String> KEEP_KEYS = new HashSet<>(Arrays.asList(
+            "SessionsListInfo",
+            "SubscribeToPremiumOfficialAppNeededDescription",
+            "ProfileUnofficialSecurityRisk"
     ));
 
-    private static final Set<String> KEYS = new HashSet<>(Arrays.asList(
-            "ContactsPermissionAlert",
-            "NotificationsPermissionAlertSubtitle",
-            "ImportImportingInfo",
-            "ClearingCacheDescription",
-            "QRCodePermissionNoCameraWithHint",
-            "AppUpdate",
-            "AppUpdateBeta",
-            "LocalDatabaseInfo",
-            "ChangePasscodeInfo",
-            "LiveLocationPausedText",
-            "StorageUsageTelegram",
-            "StorageUsageTelegramLess",
-            "UpdateTelegram",
-            "UpdateAppAlert",
-            "AllowReadCall",
-            "AllowReadCallAndLog",
-            "AllowReadCallLog",
-            "AllowFillNumber",
-            "PermissionStorageWithHint",
-            "PermissionNoAudioWithHint",
-            "PermissionNoBluetoothWithHint",
-            "PermissionNoAudioVideoWithHint",
-            "PermissionNoCameraWithHint",
-            "PermissionNoCameraMicVideo",
-            "PermissionNoLocation",
-            "PermissionNoLocationStory",
-            "PermissionNoLocationFriends",
-            "PermissionNoLocationNavigation",
-            "PermissionNoContactsSharing",
-            "PermissionNoContactsSaving",
-            "PermissionNoStorageAvatar",
-            "PermissionNoAudioStorageStory",
-            "PermissionDrawAboveOtherApps",
-            "PermissionDrawAboveOtherAppsGroupCall",
-            "PermissionXiaomiLockscreen",
-            "PermissionFSILockscreen",
-            "PermissionBackgroundLocation",
-            "VoipNeedMicPermissionWithHint",
-            "VoipNeedMicCameraPermissionWithHint",
-            "VoipNeedCameraPermission",
-            "SdCardErrorDescription",
-            "BrowserExternalRestricted",
-            "BotLocationPermissionRequestDeniedApp",
-            "AgeVerificationNeedCameraPermission",
-            "UnsupportedBlockMessage",
-            "UnsupportedMessageMessage",
-            "Gift2ExportTONUpdateRequiredText"
-    ));
-
-    // "Telegram" and its common transliterations, except as part of a service name.
+    // "Telegram" and common transliterations as a whole word, not part of a URL or username,
+    // and not followed by the name of one of the network's services.
+    // No UNICODE_CHARACTER_CLASS: Android's (ICU) regex rejects it, and its \p{L} and \b are Unicode already.
     private static final Pattern NAME = Pattern.compile(
-            "(Telegram|Телеграмм?|تيليجرام|تلگرام|טלגרם|텔레그램|テレグラム|电报)(?!\\s*(Premium|Passport|Stars|Gateway))");
+            "(?<![\\p{L}\\p{N}_@/.:-])(Telegram|Телеграмм?|تيليجرام|تلگرام|טלגרם|텔레그램|テレグラム|电报)(?![\\p{L}\\p{N}_])"
+                    + "(?![\\s\\u00A0]*(Premium|Passport|Stars?|Ads?|Business|Gifts?|Support|FAQ|Desktop|Web|Terms|Team|Gateway|X|Anti-Spam|Wallet)\\b)");
 
-    private static final String BRAND = "Soneta";
-
-    public static String apply(String key, int res, String value) {
-        if (value == null || !(res != 0 && IDS.contains(res) || key != null && KEYS.contains(key))) {
-            return value;
+    /** Returns a copy of a cloud langpack with the app name replaced. */
+    public static HashMap<String, String> rebrand(HashMap<String, String> values) {
+        final HashMap<String, String> result = new HashMap<>(values);
+        for (Map.Entry<String, String> entry : result.entrySet()) {
+            final String value = entry.getValue();
+            if (value == null || KEEP_KEYS.contains(baseKey(entry.getKey()))) {
+                continue;
+            }
+            final Matcher matcher = NAME.matcher(value);
+            if (matcher.find()) {
+                entry.setValue(matcher.replaceAll(BRAND));
+            }
         }
-        return NAME.matcher(value).replaceAll(BRAND);
+        return result;
+    }
+
+    // Plural forms are stored as Key_one, Key_other, ...
+    private static String baseKey(String key) {
+        if (key == null) return null;
+        final int i = key.lastIndexOf('_');
+        if (i > 0) {
+            final String suffix = key.substring(i + 1);
+            if (suffix.equals("zero") || suffix.equals("one") || suffix.equals("two") || suffix.equals("few") || suffix.equals("many") || suffix.equals("other")) {
+                return key.substring(0, i);
+            }
+        }
+        return key;
     }
 }
