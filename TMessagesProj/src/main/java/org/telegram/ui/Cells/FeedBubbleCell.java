@@ -54,6 +54,12 @@ public class FeedBubbleCell extends FrameLayout {
         void onBubbleShare(FeedBubbleCell row, MessageObject message);
         /** A link preview's or an Instant View button. */
         void onBubbleWebPage(FeedBubbleCell row, MessageObject message, String url);
+        /** [SONETA-REACTIONS] A tap (or a long press) on a reaction under the post; x and y are in the cell. */
+        void onBubbleReaction(FeedBubbleCell row, ChatMessageCell cell, TLRPC.ReactionCount reaction, boolean longPress, float x, float y);
+        /** [SONETA-REACTIONS] Whether a double tap on the bubble sets the quick reaction, as in a chat. */
+        boolean hasBubbleDoubleTap(FeedBubbleCell row, ChatMessageCell cell);
+        /** [SONETA-REACTIONS] A double tap on the bubble; x and y are in the cell. */
+        void onBubbleDoubleTap(FeedBubbleCell row, ChatMessageCell cell, float x, float y);
     }
 
     // The bubble copies of the feed's messages: the feed's own are shared with the chats it opens, and a bubble
@@ -151,8 +157,22 @@ public class FeedBubbleCell extends FrameLayout {
             }
         });
         list.setAdapter(adapter);
-        list.setOnItemClickListener((view, position) -> {
-            if (host != null && message != null) host.onBubbleOpen(this, message);
+        list.setOnItemClickListener(new RecyclerListView.OnItemClickListenerExtended() {
+            @Override
+            public void onItemClick(View view, int position, float x, float y) {
+                if (host != null && message != null) host.onBubbleOpen(FeedBubbleCell.this, message);
+            }
+
+            // [SONETA-REACTIONS] A double tap reacts, as in a chat; a single tap then waits for the second one.
+            @Override
+            public boolean hasDoubleTap(View view, int position) {
+                return host != null && view instanceof ChatMessageCell && host.hasBubbleDoubleTap(FeedBubbleCell.this, (ChatMessageCell) view);
+            }
+
+            @Override
+            public void onDoubleTap(View view, int position, float x, float y) {
+                if (host != null && view instanceof ChatMessageCell) host.onBubbleDoubleTap(FeedBubbleCell.this, (ChatMessageCell) view, x, y);
+            }
         });
         list.setOnItemLongClickListener((view, position) -> {
             if (host == null || message == null || !(view instanceof ChatMessageCell)) return false;
@@ -195,6 +215,45 @@ public class FeedBubbleCell extends FrameLayout {
             }
         }
         return null;
+    }
+
+    /** [SONETA-REACTIONS] The bubble message that holds the post's reactions: an album's primary part, or the message. */
+    public MessageObject getPrimary() {
+        if (group != null) return group.findPrimaryMessageObject();
+        return rows.isEmpty() ? null : rows.get(0);
+    }
+
+    /** [SONETA-REACTIONS] Whether the post shows this message: its reactions are the post's. */
+    public boolean shows(long dialogId, int messageId) {
+        for (MessageObject row : rows) {
+            if (row.getId() == messageId && row.getDialogId() == dialogId) return true;
+        }
+        return false;
+    }
+
+    /** [SONETA-REACTIONS] The cell that draws the post's reactions (an album's bottom left part), if it is laid out. */
+    public ChatMessageCell findReactionsCell() {
+        for (int i = 0; i < list.getChildCount(); i++) {
+            View child = list.getChildAt(i);
+            if (!(child instanceof ChatMessageCell)) continue;
+            ChatMessageCell cell = (ChatMessageCell) child;
+            MessageObject.GroupedMessagePosition position = cell.getCurrentPosition();
+            if (group == null || position != null && (position.flags & MessageObject.POSITION_FLAG_BOTTOM) != 0 && (position.flags & MessageObject.POSITION_FLAG_LEFT) != 0) {
+                return cell;
+            }
+        }
+        return null;
+    }
+
+    /** [SONETA-REACTIONS] The post's reactions changed (here or on the server): the bubbles lay them out again. */
+    @SuppressLint("NotifyDataSetChanged")
+    public void updateReactions() {
+        for (MessageObject row : rows) {
+            row.forceUpdate = true;
+            row.reactionsChanged = true;
+        }
+        adapter.notifyDataSetChanged();
+        requestLayout();
     }
 
     public RecyclerListView getList() {
@@ -430,6 +489,11 @@ public class FeedBubbleCell extends FrameLayout {
             if (host == null || bubble == null || bubble.messageOwner == null || !(bubble.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage)) return;
             TLRPC.WebPage webpage = bubble.messageOwner.media.webpage;
             if (webpage != null && webpage.url != null) host.onBubbleWebPage(FeedBubbleCell.this, bubble, webpage.url);
+        }
+
+        @Override
+        public void didPressReaction(ChatMessageCell cell, TLRPC.ReactionCount reaction, boolean longpress, float x, float y) {
+            if (host != null && reaction != null) host.onBubbleReaction(FeedBubbleCell.this, cell, reaction, longpress, x, y);
         }
 
         @Override

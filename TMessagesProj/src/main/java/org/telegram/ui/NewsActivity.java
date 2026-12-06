@@ -108,6 +108,9 @@ import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
+import org.telegram.ui.Components.ReactionsContainerLayout;
+import org.telegram.ui.Components.Reactions.ReactionsEffectOverlay;
+import org.telegram.ui.Components.Reactions.ReactionsLayoutInBubble;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.RLottieImageView;
 import org.telegram.ui.Components.UniversalRecyclerView;
@@ -233,6 +236,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (!super.onFragmentCreate()) return false;
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
+        getNotificationCenter().addWeakObserver(this, NotificationCenter.didUpdateReactions); // [SONETA-REACTIONS]
         for (int i = 0; i < reads.length; i++) reads[i] = new FeedReports.Reads(currentAccount, surface(i));
         AndroidUtilities.runOnUIThread(telemetryTick, 100);
         FeedReports.resume(currentAccount);
@@ -242,6 +246,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.channelNewsUpdated) {
             loadFeed(1, true);
+        } else if (id == NotificationCenter.didUpdateReactions) {
+            onReactionsUpdated((Long) args[0], (Integer) args[1], (TLRPC.TL_messageReactions) args[2]);
         } else if (id == NotificationCenter.didReceiveNewMessages) {
             long dialogId = (Long) args[0];
             if ((Boolean) args[2] || (Integer) args[3] != 0 || dialogId >= 0) return;
@@ -1509,6 +1515,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (searchRunnable != null) AndroidUtilities.cancelRunOnUIThread(searchRunnable);
         getNotificationCenter().removeObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
+        getNotificationCenter().removeObserver(this, NotificationCenter.didUpdateReactions); // [SONETA-REACTIONS]
         Bulletin.removeDelegate(this);
         super.onFragmentDestroy();
         for (FeedState state : feeds) {
@@ -1543,6 +1550,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * too tall to stand over the menu), with the menu always under it.
      */
     private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album) {
+        showPostMenu(page, cell, message, album, null, 0);
+    }
+
+    /** extra adds views over the menu's items ([SONETA-REACTIONS] a bubble's reactions), extraHeight their height. */
+    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album, Utilities.Callback<ItemOptions> extra, int extraHeight) {
         if (isRowMorphing(page, message) || fragmentView == null) return;
         // Added is the user's own channels; only recommendations take feedback.
         boolean recommended = page != 1;
@@ -1554,12 +1566,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return;
         }
         ItemOptions options = ItemOptions.makeOptions(this, cell);
+        if (extra != null) extra.run(options);
         if (recommended) {
             options.addView(feedbackRow(22, () -> { options.dismiss(); sendFeedback(page, message, true); }, () -> { options.dismiss(); sendFeedback(page, message, false); }));
             options.addGap();
         }
         options.add(R.drawable.msg_share, getString(R.string.ShareFile), () -> forward(page, message, messages));
-        int menuHeight = (recommended ? dp(FEEDBACK_ROW + 8) : 0) + dp(48) + dp(16);
+        int menuHeight = (recommended ? dp(FEEDBACK_ROW + 8) : 0) + dp(48) + dp(16) + extraHeight;
         // It rests between the header and the tab bar, never under their pills.
         int[] location = new int[2];
         fragmentView.getLocationInWindow(location);
@@ -1585,6 +1598,168 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             .forceBottom(true)
             .hideScrimUnder()
             .show();
+    }
+
+    // [SONETA-REACTIONS] Reactions on the bubbles, as a chat sets them (ChatActivity.selectReaction): on the post's
+    // own message, shown at once, sent to the server, corrected by its update.
+
+    /** A bubble's menu: the post's menu with the reactions the channel allows over it. */
+    private void showBubbleMenu(int page, FeedBubbleCell row, MessageObject message) {
+        MessageObject primary = row.getPrimary();
+        if (primary == null || !primary.canSetReaction() || getMessagesController().isFrozen()) {
+            showPostMenu(page, row, message, row.getPost());
+            return;
+        }
+        withChatFull(-primary.getDialogId(), chatFull -> {
+            if (fragmentView == null || row.getMessage() != message) return; // gone, or another post meanwhile
+            if (chatFull == null) {
+                showPostMenu(page, row, message, row.getPost());
+                return;
+            }
+            int pad = 22;
+            showPostMenu(page, row, message, row.getPost(), options -> {
+                ReactionsContainerLayout bar = new ReactionsContainerLayout(ReactionsContainerLayout.TYPE_DEFAULT, this, getContext(), currentAccount, getResourceProvider());
+                bar.forceAttachToParent = true;
+                bar.setPadding(dp(4), dp(4), dp(4), dp(pad));
+                bar.setDelegate(new ReactionsContainerLayout.ReactionsContainerDelegate() {
+                    @Override public void onReactionClicked(View v, ReactionsLayoutInBubble.VisibleReaction reaction, boolean longpress, boolean addToRecent) {
+                        options.dismiss();
+                        if (reaction == null) return;
+                        if (reaction.isStar) {
+                            openMessage(page, message);
+                            return;
+                        }
+                        float x = 0, y = 0;
+                        ChatMessageCell cell = row.findReactionsCell();
+                        ReactionsLayoutInBubble.ReactionButton button = cell == null ? null : cell.reactionsLayoutInBubble.getReactionButton(reaction);
+                        if (button != null) {
+                            x = cell.reactionsLayoutInBubble.x + button.x + button.width / 2f;
+                            y = cell.reactionsLayoutInBubble.y + button.y + button.height / 2f;
+                        }
+                        selectBubbleReaction(row, primary, reaction, bar, v, x, y, false, addToRecent);
+                    }
+
+                    @Override public void hideMenu() {
+                        options.dismiss();
+                    }
+                });
+                // In its parent first: setMessage sizes the bar by its layout params.
+                options.addView(bar, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, (int) (52 + bar.getTopOffset() / AndroidUtilities.density + pad)));
+                bar.setMessage(primary, chatFull, true);
+                bar.setTransitionProgress(1f);
+            }, dp(52 + pad));
+        });
+    }
+
+    /** The channel's full info (the reactions it allows), loaded if need be; null if it takes too long. */
+    private void withChatFull(long chatId, Utilities.Callback<TLRPC.ChatFull> done) {
+        TLRPC.ChatFull chatFull = getMessagesController().getChatFull(chatId);
+        if (chatFull != null) {
+            done.run(chatFull);
+            return;
+        }
+        boolean[] finished = new boolean[1];
+        NotificationCenter.NotificationCenterDelegate[] observer = new NotificationCenter.NotificationCenterDelegate[1];
+        Runnable timeout = () -> {
+            if (finished[0]) return;
+            finished[0] = true;
+            getNotificationCenter().removeObserver(observer[0], NotificationCenter.chatInfoDidLoad);
+            done.run(getMessagesController().getChatFull(chatId));
+        };
+        observer[0] = (id, account, args) -> {
+            TLRPC.ChatFull loaded = (TLRPC.ChatFull) args[0];
+            if (finished[0] || loaded == null || loaded.id != chatId) return;
+            finished[0] = true;
+            AndroidUtilities.cancelRunOnUIThread(timeout);
+            getNotificationCenter().removeObserver(observer[0], NotificationCenter.chatInfoDidLoad);
+            done.run(loaded);
+        };
+        getNotificationCenter().addObserver(observer[0], NotificationCenter.chatInfoDidLoad);
+        getMessagesController().loadFullChat(chatId, 0, true);
+        AndroidUtilities.runOnUIThread(timeout, 800);
+    }
+
+    /** The double tap's reaction (the user's quick reaction) if the post's channel allows it. */
+    private ReactionsLayoutInBubble.VisibleReaction quickReaction(MessageObject primary) {
+        String setting = getMediaDataController().getDoubleTapReaction();
+        TLRPC.TL_availableReaction available = getMediaDataController().getReactionsMap().get(setting);
+        ReactionsLayoutInBubble.VisibleReaction reaction;
+        String key;
+        if (setting != null && setting.startsWith("animated_")) {
+            reaction = ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(setting);
+            key = setting;
+        } else if (available != null) {
+            reaction = ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(available);
+            key = available.reaction;
+        } else {
+            return null;
+        }
+        TLRPC.ChatFull chatFull = getMessagesController().getChatFull(-primary.getDialogId());
+        if (chatFull == null) {
+            // Not loaded yet: a reaction the post already has is allowed; the next tap will know the rest.
+            getMessagesController().loadFullChat(-primary.getDialogId(), 0, true);
+            return primary.hasReaction(reaction) ? reaction : null;
+        }
+        return ChatObject.reactionIsAvailable(chatFull, key) ? reaction : null;
+    }
+
+    /** Sets (or takes back) a reaction on a post's bubble message and sends it; from is the picker it came from. */
+    private void selectBubbleReaction(FeedBubbleCell row, MessageObject primary, ReactionsLayoutInBubble.VisibleReaction reaction, ReactionsContainerLayout from, View fromView, float x, float y, boolean doubleTap, boolean addToRecent) {
+        if (primary == null || reaction == null || getParentActivity() == null) return;
+        if (getMessagesController().isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+            return;
+        }
+        ReactionsEffectOverlay.removeCurrent(false);
+        boolean added = primary.selectReaction(reaction, false, doubleTap);
+        if (added && from != null) {
+            // From the picker, the reaction flies to its button, as in a chat: shown before the layout has it.
+            ReactionsEffectOverlay.show(this, from, row.findReactionsCell(), fromView, x, y, reaction, currentAccount, ReactionsEffectOverlay.ONLY_MOVE_ANIMATION);
+        }
+        row.updateReactions();
+        if (added) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (from == null) {
+                    ChatMessageCell cell = row.findReactionsCell();
+                    ReactionsEffectOverlay.show(this, null, cell, null, x, y, reaction, currentAccount, ReactionsEffectOverlay.SHORT_ANIMATION);
+                }
+                ReactionsEffectOverlay.startAnimation();
+            }, 50);
+            if (reaction.emojicon != null) {
+                AndroidUtilities.makeAccessibilityAnnouncement(LocaleController.formatString(R.string.AccDescrYouReactedWith, reaction.emojicon));
+            }
+        }
+        getSendMessagesHelper().sendReaction(primary, new ArrayList<>(primary.getChoosenReactions()), added ? reaction : null, false, addToRecent, this, null);
+    }
+
+    /** The server's reactions on a message: the feeds' copies of it take them, and the bubbles showing it redraw. */
+    private void onReactionsUpdated(long dialogId, int messageId, TLRPC.TL_messageReactions reactions) {
+        boolean found = false;
+        for (FeedState state : feeds) {
+            for (Object item : state.items) {
+                if (!(item instanceof MessageObject)) continue;
+                ArrayList<MessageObject> album = state.albums.get(item);
+                if (album == null) {
+                    album = new ArrayList<>(1);
+                    album.add((MessageObject) item);
+                }
+                for (MessageObject message : album) {
+                    if (message.getId() != messageId || message.getDialogId() != dialogId || message.messageOwner == null) continue;
+                    MessageObject.updateReactions(message.messageOwner, reactions);
+                    found = true;
+                }
+            }
+        }
+        if (!found) return;
+        for (FeedState state : feeds) {
+            if (state.list == null) continue;
+            for (int i = 0; i < state.list.getChildCount(); i++) {
+                View child = state.list.getChildAt(i);
+                if (child instanceof FeedBubbleCell && ((FeedBubbleCell) child).shows(dialogId, messageId)) {
+                    ((FeedBubbleCell) child).updateReactions();
+                }
+            }
+        }
     }
 
     /** The fade under the header; a post lifted into its menu passes under it too. */
@@ -2652,8 +2827,33 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
 
         @Override public void onBubbleLongPress(FeedBubbleCell row, ChatMessageCell cell, MessageObject message) {
-            showPostMenu(page, row, message, row.getPost());
+            showBubbleMenu(page, row, message);
             holdGesture();
+        }
+
+        // [SONETA-REACTIONS] A reaction under the post: a tap sets or takes it back, a long press is the post's.
+        // Stars are paid in the channel: the chat's sheet for them is the chat's own.
+        @Override public void onBubbleReaction(FeedBubbleCell row, ChatMessageCell cell, TLRPC.ReactionCount reaction, boolean longPress, float x, float y) {
+            MessageObject message = row.getMessage();
+            if (message == null) return;
+            if (reaction.reaction instanceof TLRPC.TL_reactionPaid) {
+                openMessage(page, message);
+            } else if (longPress) {
+                onBubbleLongPress(row, cell, message);
+            } else {
+                selectBubbleReaction(row, cell.getPrimaryMessageObject(), ReactionsLayoutInBubble.VisibleReaction.fromTL(reaction.reaction), null, null, x, y, false, false);
+            }
+        }
+
+        @Override public boolean hasBubbleDoubleTap(FeedBubbleCell row, ChatMessageCell cell) {
+            MessageObject primary = cell.getPrimaryMessageObject();
+            return primary != null && primary.canSetReaction() && !primary.isSponsored() && quickReaction(primary) != null;
+        }
+
+        @Override public void onBubbleDoubleTap(FeedBubbleCell row, ChatMessageCell cell, float x, float y) {
+            MessageObject primary = cell.getPrimaryMessageObject();
+            ReactionsLayoutInBubble.VisibleReaction reaction = primary == null ? null : quickReaction(primary);
+            if (reaction != null) selectBubbleReaction(row, primary, reaction, null, null, x, y, true, false);
         }
 
         @Override public void onBubbleMedia(FeedBubbleCell row, ChatMessageCell cell) {
