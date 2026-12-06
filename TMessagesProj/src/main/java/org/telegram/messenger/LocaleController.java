@@ -4784,15 +4784,19 @@ public class LocaleController {
         final Context context = ApplicationLoader.applicationContext;
         String value;
 
-        if (BuildVars.USE_CLOUD_STRINGS) {
+        // Soneta: the app name comes from local resources only; cloud langpacks would say "Telegram".
+        final boolean isAppName = stringRes == R.string.AppName || stringRes == R.string.AppNameBeta
+                || "AppName".equals(key) || "AppNameBeta".equals(key);
+
+        if (BuildVars.USE_CLOUD_STRINGS && !isAppName) {
             value = localizationExternal.getByResNameOrResId(context, key, stringRes);
             if (value != null) {
-                return value;
+                return SonetaBranding.apply(key, stringRes, value);
             }
 
             value = localizationExternal.getByResName(fallback);
             if (value != null) {
-                return value;
+                return SonetaBranding.apply(fallback, 0, value);
             }
         }
 

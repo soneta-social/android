@@ -159,6 +159,12 @@ android {
 
         multiDexEnabled true
 
+        // Soneta: Telegram API credentials (https://my.telegram.org), kept out of git.
+        // Set TELEGRAM_API_ID / TELEGRAM_API_HASH in local.properties or the environment.
+        buildConfigField "int", "TELEGRAM_API_ID", getSecret("TELEGRAM_API_ID", "0")
+        buildConfigField "String", "TELEGRAM_API_HASH", "\"" + getSecret("TELEGRAM_API_HASH", "") + "\""
+        buildConfigField "String", "APP_PACKAGE", "\"" + APP_PACKAGE + "\""
+
         externalNativeBuild {
             cmake {
                 version '3.22.1'
@@ -262,6 +268,15 @@ def getProps(String propName) {
         return "";
     }
 }
+def getSecret(String name, String fallback) {
+    def value = getProps(name) ?: System.getenv(name)
+    if (!value) {
+        logger.warn("Soneta: ${name} is not set in local.properties or the environment; login will not work.")
+        return fallback
+    }
+    return value
+}
+
 apply plugin: 'com.google.gms.google-services'
 
 task checkVisibility {
