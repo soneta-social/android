@@ -17,6 +17,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.text.TextUtils;
+import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
 import android.text.style.URLSpan;
 import android.graphics.PorterDuff;
@@ -50,6 +51,7 @@ import org.telegram.messenger.FeedTelemetry;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.ImageReceiver;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MediaDataController;
@@ -78,6 +80,8 @@ import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.FeedCategoriesCell;
+import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Cells.FeedBubbleCell;
 import org.telegram.ui.Cells.FeedItemCell;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.FormattedDateSpan;
@@ -100,6 +104,7 @@ import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Cells.FeedAdCell;
 import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.ShareAlert;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
@@ -173,7 +178,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private String searchQuery = "";
     private Runnable searchRunnable;
     private SimpleActionBarMenu headerMenu;
-    private boolean expandedMode = MessagesController.getGlobalMainSettings().getBoolean(EXPANDED_KEY, false);
+    private boolean expandedMode = true; // [SONETA-BUBBLES] posts are chat bubbles, always whole: no compact mode
     // Compact (0) to Expanded (1), for every row the user hasn't switched on its own.
     private final MorphValue mode = new MorphValue(expandedMode ? 1f : 0f, expandedMode ? 1f : 0f);
     // Rows switched by a swipe, per tab; a switch of the feed's mode takes them along and forgets them.
@@ -301,8 +306,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         headerMenu = menu;
         // One button in the corner island: it shows the mode a tap switches to.
-        modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
-        updateModeToggle(false);
+        // [SONETA-BUBBLES] No compact / expanded switch: posts are chat bubbles.
+        if (!BUBBLES) {
+            modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
+            updateModeToggle(false);
+        }
         // [NEWS-ADS] The left corner island switches the trial ad designs.
         if (NewsAds.CONSTRUCTOR) {
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
@@ -342,6 +350,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return WindowInsetsCompat.CONSUMED;
         });
         ThemeBind.backgroundColor(root, Theme.key_windowBackgroundWhite, getResourceProvider());
+        if (BUBBLES) {
+            // [SONETA-BUBBLES] The chat wallpaper under the bubbles, as in a chat.
+            Theme.createChatResources(context, false);
+            SizeNotifierFrameLayout wallpaper = new SizeNotifierFrameLayout(context) {
+                @Override protected boolean isActionBarVisible() { return false; }
+            };
+            wallpaper.setOccupyStatusBar(false); // the feed runs under the status bar: so does the wallpaper
+            wallpaper.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
+            root.addView(wallpaper, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         fragmentView = root;
         if (LaunchActivity.instance != null) {
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);
@@ -440,6 +458,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             private final Paint fadePaint = new Paint();
             private int fadeColor, fadeHeight;
             @Override protected void onDraw(Canvas canvas) {
+                if (BUBBLES) return; // [SONETA-BUBBLES] no white over the wallpaper; the header's glass is enough
                 int color = getThemedColor(Theme.key_windowBackgroundWhite);
                 if (fadePaint.getShader() == null || fadeColor != color || fadeHeight != getHeight()) {
                     fadeColor = color;
@@ -511,7 +530,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             for (Object object : state.items) {
                 if (object instanceof MessageObject) {
                     MessageObject message = (MessageObject) object;
-                    items.add(FeedItemCell.Factory.of(message, state.albums.get(message)));
+                    items.add(BUBBLES ? FeedBubbleCell.Factory.of(message, state.albums.get(message)) : FeedItemCell.Factory.of(message, state.albums.get(message)));
                     // [NEWS-ADS] An ad stands after the post placeAds put it after.
                     NewsAds.Ad ad = adDesign != NewsAds.DESIGN_OFF && !adsAfter.isEmpty() ? adsAfter.get(readKey(message.messageOwner)) : null;
                     if (ad != null) {
@@ -557,6 +576,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 onAdClick((FeedAdCell) view, ((FeedAdCell) view).getPartAt(x, y));
                 return;
             }
+            if (view instanceof FeedBubbleCell) return; // [SONETA-BUBBLES] FeedList.onBubbleOpen
             if (item.object instanceof MessageObject) {
                 MessageObject message = (MessageObject) item.object;
                 FeedItemCell cell = view instanceof FeedItemCell ? (FeedItemCell) view : null;
@@ -569,7 +589,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             else if (item.id == RETRY) loadFeed(page, state.retryRefresh);
             else if (item.id == RETRY_CATEGORIES) loadCategories();
         }, (item, view, position, x, y) -> {
-            if (view instanceof FeedAdCell) {
+            if (view instanceof FeedBubbleCell) {
+                return false; // [SONETA-BUBBLES] FeedList.onBubbleLongPress
+            } else if (view instanceof FeedAdCell) {
                 showAdMenu((FeedAdCell) view);
             } else if (item.object instanceof MessageObject && view instanceof FeedItemCell) {
                 showPostMenu(page, (FeedItemCell) view, (MessageObject) item.object, (ArrayList<MessageObject>) item.object2);
@@ -581,6 +603,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return true;
         });
         list.setClipToPadding(false);
+        // [SONETA-BUBBLES] The rows are see-through, over the wallpaper: the adapter paints no white under them.
+        if (BUBBLES) list.adapter.setApplyBackground(false);
         list.setPadding(0, getHeaderHeight(), 0, getListBottomPadding(page));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -1518,7 +1542,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * The post lifts over the blurred feed as a rounded card, scaled to leave 16dp at each side (less when it is
      * too tall to stand over the menu), with the menu always under it.
      */
-    private void showPostMenu(int page, FeedItemCell cell, MessageObject message, ArrayList<MessageObject> album) {
+    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album) {
         if (isRowMorphing(page, message) || fragmentView == null) return;
         // Added is the user's own channels; only recommendations take feedback.
         boolean recommended = page != 1;
@@ -1547,8 +1571,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         scale = Math.max(.3f, scale);
         // [NEWS-ADS] The lifted card and its menu share the header menu's corners (22dp) and the menu glass's shadow.
         float radius = dp(22) / scale;
-        options.setScrimViewBackground(new CardBackground(getThemedColor(Theme.key_windowBackgroundWhite), radius, scale))
-            .setMenuGlassRadius(dp(22))
+        if (!(cell instanceof FeedBubbleCell)) options.setScrimViewBackground(new CardBackground(getThemedColor(Theme.key_windowBackgroundWhite), radius, scale)); // [SONETA-BUBBLES] a bubble lifts as it is
+        options.setMenuGlassRadius(dp(22))
             .menuFollowsMovingScrim()
             .moveScrimNearPlace()
             .setMenuGlassShadowAlpha(.5f)
@@ -1667,6 +1691,63 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     /** Opens the post's pictures in the viewer, zooming out of the tapped one and back into it. */
+    /** [SONETA-BUBBLES] A bubble's photo or video in the viewer, with the post's other media; it flies from the bubble. */
+    private void openBubbleMedia(int page, FeedBubbleCell row, ChatMessageCell cell) {
+        if (getParentActivity() == null || cell.getMessageObject() == null) return;
+        MessageObject post = row.getMessage();
+        ArrayList<MessageObject> media = new ArrayList<>();
+        for (MessageObject part : row.getPost()) if (part.isPhoto() || part.isVideo() || part.isGif()) media.add(part);
+        MessageObject pressed = row.getOriginal(cell.getMessageObject());
+        int index = media.indexOf(pressed);
+        if (index < 0) {
+            media.clear();
+            media.add(pressed);
+            index = 0;
+        }
+        String kind = FeedReports.mediaKind(pressed);
+        FeedTelemetry.Event event = kind != null && post != null ? feedEvent(page, post, "open_media", kind) : null;
+        PhotoViewer.getInstance().setParentActivity(this);
+        boolean opened = PhotoViewer.getInstance().openPhoto(media, index, pressed.getDialogId(), 0, 0, new PhotoViewer.EmptyPhotoViewerProvider() {
+            @Override
+            public void willShowInChat(ChatActivity chat) {
+                if (post != null) prepareChat(page, post, chat);
+            }
+            @Override
+            public PhotoViewer.PlaceProviderObject getPlaceForPhoto(MessageObject messageObject, TLRPC.FileLocation fileLocation, int index, boolean needPreview, boolean closing) {
+                if (messageObject == null) return null;
+                for (FeedState state : feeds) {
+                    UniversalRecyclerView list = state.list;
+                    if (list == null || !list.isAttachedToWindow()) continue;
+                    for (int i = 0; i < list.getChildCount(); i++) {
+                        View child = list.getChildAt(i);
+                        if (!(child instanceof FeedBubbleCell)) continue;
+                        MessageObject rowPost = ((FeedBubbleCell) child).getMessage();
+                        if (rowPost == null || rowPost.getDialogId() != messageObject.getDialogId()) continue;
+                        ChatMessageCell bubble = ((FeedBubbleCell) child).findCell(messageObject.getId());
+                        if (bubble == null || !bubble.isAttachedToWindow()) continue;
+                        ImageReceiver image = bubble.getPhotoImage();
+                        int[] coords = new int[2];
+                        bubble.getLocationInWindow(coords);
+                        PhotoViewer.PlaceProviderObject object = new PhotoViewer.PlaceProviderObject();
+                        object.viewX = coords[0] + (int) image.getImageX();
+                        object.viewY = coords[1] + (int) image.getImageY();
+                        object.parentView = list;
+                        list.getLocationInWindow(coords);
+                        object.animatingImageViewYOffset = -coords[1];
+                        object.imageReceiver = image;
+                        object.thumb = image.getBitmapSafe();
+                        object.radius = image.getRoundRadius(true);
+                        object.dialogId = messageObject.getDialogId();
+                        object.clipTopAddition = getHeaderHeight();
+                        return object;
+                    }
+                }
+                return null;
+            }
+        });
+        if (opened && event != null) beginTimed(event, true, null);
+    }
+
     private void openGallery(int page, FeedItemCell cell, int index) {
         ArrayList<MessageObject> media = new ArrayList<>(cell.getMedia());
         if (index >= media.size() || getParentActivity() == null) return;
@@ -1845,8 +1926,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         HashMap<String, View> laidOut = new HashMap<>();
         for (int i = 0; i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
-            if (!(child instanceof FeedItemCell) || ((FeedItemCell) child).getMessage() == null) continue;
-            String key = readKey(((FeedItemCell) child).getMessage().messageOwner);
+            if (postOf(child) == null) continue;
+            String key = readKey(postOf(child).messageOwner);
             laidOut.put(key, child);
             state.heights.put(key, child.getHeight());
         }
@@ -2355,13 +2436,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         for (int i = 0; list != null && i < list.getChildCount(); i++) {
             View child = list.getChildAt(i);
             // A row still fading in after a load (the cascade) is not in view yet.
-            if (!(child instanceof FeedItemCell) || ((FeedItemCell) child).getMessage() == null || child.getAlpha() < .5f) continue;
-            FeedItemCell cell = (FeedItemCell) child;
-            MessageObject post = cell.getMessage();
+            if (postOf(child) == null || child.getAlpha() < .5f) continue;
+            MessageObject post = postOf(child);
             float top = list.getTranslationY() + child.getY();
             FeedTelemetry.Attribution rec = slate(state, post);
             FeedTelemetry.Entry entry = FeedTelemetry.inView(post.getDialogId(), postId(state, post), post.messageOwner.grouped_id, top, top + child.getHeight(),
-                list.getPaddingTop(), list.getHeight() - Math.max(list.getPaddingBottom(), imeHeight), (rec != null ? rec : NO_SLATE).with(layout(page, cell)));
+                list.getPaddingTop(), list.getHeight() - Math.max(list.getPaddingBottom(), imeHeight), (rec != null ? rec : NO_SLATE).with(child instanceof FeedItemCell ? layout(page, (FeedItemCell) child) : "whole"));
             if (entry != null) entries.add(entry);
         }
         reads[page].tracker.update(entries);
@@ -2387,6 +2467,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      */
     private static FeedTelemetry.Attribution slate(FeedState state, MessageObject message) {
         return state.recs.get(readKey(message.messageOwner));
+    }
+
+    /** [SONETA-BUBBLES] The post a row shows, a card or bubbles; null for other rows. */
+    private static MessageObject postOf(View child) {
+        if (child instanceof FeedItemCell) return ((FeedItemCell) child).getMessage();
+        if (child instanceof FeedBubbleCell) return ((FeedBubbleCell) child).getMessage();
+        return null;
     }
 
     /** A post's key in the feed: an album is one post, by its grouped id. */
@@ -2512,8 +2599,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     /** A feed list whose rows morph between the modes and reveal Expand / Collapse by a swipe from their edge zone. */
     private static final boolean ROW_SWIPE_ENABLED = false;
+    /** [SONETA-BUBBLES] Posts as chat bubbles (FeedBubbleCell) instead of the cards (FeedItemCell). */
+    static final boolean BUBBLES = true;
 
-    private class FeedList extends UniversalRecyclerView implements FeedItemCell.Host, FeedAdCell.Host {
+    private class FeedList extends UniversalRecyclerView implements FeedItemCell.Host, FeedAdCell.Host, FeedBubbleCell.Host {
         private final int page;
         private final int touchSlop;
         private FeedItemCell swipeCell;
@@ -2557,6 +2646,51 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             links.onLongClick(body, message, album, span);
         }
 
+        // [SONETA-BUBBLES] What a bubble's taps do: the card's actions, as a chat does them.
+        @Override public void onBubbleOpen(FeedBubbleCell row, MessageObject message) {
+            openMessage(page, message);
+        }
+
+        @Override public void onBubbleLongPress(FeedBubbleCell row, ChatMessageCell cell, MessageObject message) {
+            showPostMenu(page, row, message, row.getPost());
+            holdGesture();
+        }
+
+        @Override public void onBubbleMedia(FeedBubbleCell row, ChatMessageCell cell) {
+            openBubbleMedia(page, row, cell);
+        }
+
+        @Override public void onBubbleLink(FeedBubbleCell row, ChatMessageCell cell, CharacterStyle span, boolean longPress) {
+            MessageObject message = row.getMessage();
+            if (message == null) return;
+            if (longPress) {
+                links.onLongClick(cell, message, row.getPost(), span);
+            } else if (!(span instanceof ClickableSpan) || !onLink(message, (ClickableSpan) span)) {
+                links.onClick(cell, message, row.getPost(), span);
+            }
+        }
+
+        @Override public void onBubbleChannel(FeedBubbleCell row, TLRPC.Chat chat, int postId) {
+            Bundle args = new Bundle();
+            args.putLong("chat_id", chat.id);
+            if (postId != 0) args.putInt("message_id", postId);
+            if (getMessagesController().checkCanOpenChat(args, NewsActivity.this)) presentFragment(new ChatActivity(args));
+        }
+
+        @Override public void onBubbleShare(FeedBubbleCell row, MessageObject message) {
+            forward(page, message, row.getPost());
+        }
+
+        @Override public void onBubbleWebPage(FeedBubbleCell row, MessageObject message, String url) {
+            if (getParentActivity() == null) return;
+            MessageObject post = row.getMessage();
+            if (post != null) {
+                URLSpan span = new URLSpan(url);
+                if (onLink(post, span)) return;
+            }
+            Browser.openUrl(getParentActivity(), url);
+        }
+
         @Override public boolean onLink(MessageObject message, ClickableSpan span) {
             // App fix: a mention by name opens the profile as in a chat (the span would open a browser page with the user's
             // id); a user not loaded opens nothing, as in a chat.
@@ -2597,6 +2731,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
         // The gallery scrolls sideways; touching it must not light the row up.
         @Override protected boolean canHighlightChildAt(View child, float x, float y) {
+            if (child instanceof FeedBubbleCell) return false; // [SONETA-BUBBLES] the bubbles press as in a chat
             return !(child instanceof FeedItemCell && ((FeedItemCell) child).isInGallery(x, y)) && super.canHighlightChildAt(child, x, y);
         }
 

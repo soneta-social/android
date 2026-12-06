@@ -15,6 +15,7 @@ import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
 import android.text.style.URLSpan;
+import android.view.View;
 
 import org.telegram.PhoneFormat.PhoneFormat;
 import org.telegram.messenger.AndroidUtilities;
@@ -38,6 +39,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
@@ -99,11 +101,11 @@ public class NewsLinks {
     // MARK: tap
 
     /** A tap on a link, after the host's {@link OpenListener} left it to us. */
-    public void onClick(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span) {
+    public void onClick(View view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span) {
         open(view, message, album, span, false);
     }
 
-    private void open(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, boolean fromMenu) {
+    private void open(View view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, boolean fromMenu) {
         if (span == null || fragment.getParentActivity() == null) return;
         if (span instanceof URLSpanMono) {
             copyMono(message, (URLSpanMono) span);
@@ -151,7 +153,7 @@ public class NewsLinks {
         return listener != null && span instanceof ClickableSpan && listener.onOpen(message, (ClickableSpan) span);
     }
 
-    private void openClickableLink(LinkSpanDrawable.LinksTextView view, CharacterStyle span, String str) {
+    private void openClickableLink(View view, CharacterStyle span, String str) {
         String username = Browser.extractUsername(str);
         if (username != null) {
             username = username.toLowerCase();
@@ -168,7 +170,7 @@ public class NewsLinks {
         }
     }
 
-    private void processExternalUrl(int type, String url, CharacterStyle span, LinkSpanDrawable.LinksTextView view, boolean forceAlert) {
+    private void processExternalUrl(int type, String url, CharacterStyle span, View view, boolean forceAlert) {
         if (forceAlert || AndroidUtilities.shouldShowUrlInAlert(url)) {
             boolean forceNotInternalForApps = false;
             if (span instanceof URLSpanReplacement && ((URLSpanReplacement) span).getTextStyleRun() != null && (((URLSpanReplacement) span).getTextStyleRun().flags & TextStyleSpan.FLAG_STYLE_TEXT_URL) != 0) {
@@ -189,22 +191,24 @@ public class NewsLinks {
     }
 
     /** The link shimmers while what it opens loads, as in a chat. */
-    private Browser.Progress makeProgress(LinkSpanDrawable.LinksTextView view, CharacterStyle span) {
+    private Browser.Progress makeProgress(View view, CharacterStyle span) {
         if (currentProgress != null) {
             currentProgress.cancel(true);
             currentProgress = null;
         }
-        if (view == null || span == null) return null;
+        // [SONETA-BUBBLES] A post drawn by a ChatMessageCell has no text view to show the loading on.
+        if (!(view instanceof LinkSpanDrawable.LinksTextView) || span == null) return null;
+        final LinkSpanDrawable.LinksTextView textView = (LinkSpanDrawable.LinksTextView) view;
         return currentProgress = new Browser.Progress() {
             @Override
             public void init() {
-                view.setLoading(span);
+                textView.setLoading(span);
             }
 
             @Override
             public void end(boolean replaced) {
                 if (!replaced) {
-                    AndroidUtilities.runOnUIThread(() -> view.setLoading(null), 240);
+                    AndroidUtilities.runOnUIThread(() -> textView.setLoading(null), 240);
                 }
             }
         };
@@ -213,7 +217,7 @@ public class NewsLinks {
     // MARK: long press
 
     /** A long press on a link: its menu, as ChatActivity.didPressMessageUrl with longPress. */
-    public void onLongClick(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span) {
+    public void onLongClick(View view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span) {
         if (span == null || fragment.getParentActivity() == null) return;
         if (span instanceof URLSpanMono) {
             copyMono(message, (URLSpanMono) span);
@@ -255,14 +259,18 @@ public class NewsLinks {
         return dialog;
     }
 
-    private void show(ScrimOptions dialog, ItemOptions options, LinkSpanDrawable.LinksTextView view, CharacterStyle span, CharSequence replaceText) {
+    private void show(ScrimOptions dialog, ItemOptions options, View view, CharacterStyle span, CharSequence replaceText) {
         dialog.setItemOptions(options);
-        dialog.setScrim(view, span, replaceText, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        if (view instanceof ChatMessageCell) {
+            dialog.setScrim((ChatMessageCell) view, span, replaceText); // [SONETA-BUBBLES]
+        } else {
+            dialog.setScrim((android.widget.TextView) view, span, replaceText, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+        }
         fragment.showDialog(dialog);
     }
 
     /** As ChatActivity.didLongPressLink. */
-    private void showLinkMenu(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, String str) {
+    private void showLinkMenu(View view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, String str) {
         final Context context = fragment.getParentActivity();
         // An open from this menu is the tap's open_link / open_iv.
         final Runnable feed = () -> hostOpens(message, span);
@@ -351,7 +359,7 @@ public class NewsLinks {
     }
 
     /** As ChatActivity.didLongPressUsername. */
-    private void showUsernameMenu(LinkSpanDrawable.LinksTextView view, CharacterStyle span, String username) {
+    private void showUsernameMenu(View view, CharacterStyle span, String username) {
         final Browser.Progress progress = makeProgress(view, span);
         final TLObject cachedObject = controller().getUserOrChat(username);
         final Utilities.Callback2<TLObject, Boolean> open = (obj, selling) -> {
@@ -429,7 +437,7 @@ public class NewsLinks {
     }
 
     /** As ChatActivity.didLongPressFormattedDate; the reminder forwards the post (its album) to Saved Messages. */
-    private void showDateMenu(LinkSpanDrawable.LinksTextView view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, TLRPC.TL_messageEntityFormattedDate entity) {
+    private void showDateMenu(View view, MessageObject message, ArrayList<MessageObject> album, CharacterStyle span, TLRPC.TL_messageEntityFormattedDate entity) {
         if (entity == null || message == null) return;
         final ArrayList<MessageObject> messages = album != null && !album.isEmpty() ? album : new ArrayList<>(Collections.singletonList(message));
         final long selfDialogId = UserConfig.getInstance(currentAccount()).getClientUserId();
@@ -478,7 +486,7 @@ public class NewsLinks {
     }
 
     /** As ChatActivity.didPressTonAddress. */
-    private void showTonAddressMenu(LinkSpanDrawable.LinksTextView view, CharacterStyle span, String address) {
+    private void showTonAddressMenu(View view, CharacterStyle span, String address) {
         final GramWallet wallet = GramWallet.getInstance(currentAccount());
         final boolean valid = WalletEngine2.isValidAddress(address);
         final TLRPC.User[] user = new TLRPC.User[1];
@@ -534,7 +542,7 @@ public class NewsLinks {
     }
 
     /** As ChatActivity.didLongPressCard. */
-    private void showCardMenu(LinkSpanDrawable.LinksTextView view, CharacterStyle span, String card) {
+    private void showCardMenu(View view, CharacterStyle span, String card) {
         final Browser.Progress progress = makeProgress(view, span);
         final ConnectionsManager connections = ConnectionsManager.getInstance(currentAccount());
         TLRPC.TL_payments_getBankCardData req = new TLRPC.TL_payments_getBankCardData();
@@ -566,7 +574,7 @@ public class NewsLinks {
     }
 
     /** As ChatActivity.didPressPhoneNumber. */
-    private void showPhoneMenu(LinkSpanDrawable.LinksTextView view, CharacterStyle span, String phone) {
+    private void showPhoneMenu(View view, CharacterStyle span, String phone) {
         final Browser.Progress progress = makeProgress(view, span);
         final ContactsController contacts = ContactsController.getInstance(currentAccount());
         final TLRPC.TL_contact contact = contacts.contactsByPhone.get(PhoneFormat.stripExceptNumbers(phone));
