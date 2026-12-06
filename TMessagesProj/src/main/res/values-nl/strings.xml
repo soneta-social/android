@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram-bèta</string>
+    <string name="AppName">Soneta</string>
+    <string name="AppNameBeta">Soneta-bèta</string>
     <string name="LanguageName">Nederlands</string>
     <string name="English">Engels</string>
     <string name="LanguageNameInEnglish">Dutch</string>
@@ -668,7 +668,7 @@
     <string name="ClearSelectedCache">Selectie wissen</string>
     <string name="ClearCacheInfo">Maak opslagruimte vrij op je apparaat; je media blijft in de cloud.</string>
     <string name="ClearingCache">Cache wordt gewist...</string>
-    <string name="ClearingCacheDescription">Houd dit venster open terwijl Telegram je cache aan het wissen is.</string>
+    <string name="ClearingCacheDescription">Houd dit venster open terwijl Soneta je cache aan het wissen is.</string>
     <string name="ChangePhoneNumber">Telefoonnummer wijzigen</string>
     <string name="ChangePhoneNumberInfo">Verplaats je account, chats en media naar een nieuw nummer.</string>
     <string name="ChangePhoneNumberSuccessWithPhone">Je telefoonnummer is met succes gewijzigd naar %1$s.</string>
@@ -697,7 +697,7 @@
     <string name="AuthAnotherClientInfo2">Gebruik Telegram Desktop om de QR-code te krijgen.</string>
     <string name="AuthAnotherClientInfo3">Scan de QR-Code om met je account te verbinden.</string>
     <string name="AuthAnotherClientUrl">Met deze code kun je iemand toestaan om in te loggen op je Telegram-account\n\nOm de login te bevestigen ga naar, Instellingen &gt; Apparaten &gt; Scan QR en scan de code.</string>
-    <string name="QRCodePermissionNoCameraWithHint">**Telegram** heeft toegang tot je camera nodig, zodat je QR-codes kunt scannen. Tik op Instellingen &gt; Machtigingen en schakel **Camera** aan.</string>
+    <string name="QRCodePermissionNoCameraWithHint">**Soneta** heeft toegang tot je camera nodig, zodat je QR-codes kunt scannen. Tik op Instellingen &gt; Machtigingen en schakel **Camera** aan.</string>
     <string name="SetProfilePhoto">Profielfoto instellen</string>
     <string name="AppUpdate">Update uitvoeren</string>
     <string name="AppUpdateVersionAndSize">Versie %1$s • %2$s</string>
@@ -872,8 +872,8 @@
     <string name="DeleteAll">Alles verwijderen</string>
     <string name="StopLoadingTitle">Stoppen met laden?</string>
     <string name="StopLoading">Stoppen met laden?</string>
-    <string name="UpdateTelegram">Telegram bijwerken</string>
-    <string name="UpdateAppAlert">Je gebruikt een verouderde versie van Telegram, deze kan dit verzoek niet verwerken. Werk Telegram bij.</string>
+    <string name="UpdateTelegram">Soneta bijwerken</string>
+    <string name="UpdateAppAlert">Je gebruikt een verouderde versie van Soneta, deze kan dit verzoek niet verwerken. Werk Soneta bij.</string>
     <string name="InvalidPhoneNumber">Ongeldig telefoonnummer, controleer het nummer en probeer opnieuw.</string>
     <string name="PleaseLoginPassport">Log in op Telegram om Telegram Passport te gebruiken.</string>
     <string name="BannedPhoneNumber">Dit nummer is geblokkeerd.</string>
@@ -984,8 +984,8 @@
     <string name="SecretChatContextBotAlert">Houd er rekening mee dat inline bots door externe partijen zijn ontwikkeld. Om de bot te laten werken, worden de symbolen die je na de gebruikersnaam van de bot typt, naar de ontwikkelaar verstuurd.</string>
     <string name="EditMessageError">Je mag dit bericht niet wijzigen.</string>
     <string name="AllowReadCall">Sta het ontvangen van oproepen toe zodat we automatisch je inlogcode kunnen invoeren.</string>
-    <string name="AllowReadCallAndLog">Sta Telegram toe om oproepen te ontvangen en de oproepenlijst te lezen zodat we automatisch de code voor je kunnen ingeven.</string>
-    <string name="AllowReadCallLog">Sta Telegram toe om de oproepenlijst te lezen zodat we automatisch de code voor je in kunnen voeren.</string>
+    <string name="AllowReadCallAndLog">Sta Soneta toe om oproepen te ontvangen en de oproepenlijst te lezen zodat we automatisch de code voor je kunnen ingeven.</string>
+    <string name="AllowReadCallLog">Sta Soneta toe om de oproepenlijst te lezen zodat we automatisch de code voor je in kunnen voeren.</string>
     <string name="AllowFillNumber">Sta het ontvangen van oproepen toe zodat we automatisch je telefoonnummer kunnen bevestigen.</string>
     <string name="UserRestricted">Je mag deze actie niet uitvoeren.</string>
     <string name="YouBlockedUser">Je hebt deze gebruiker of bot geblokkeerd, toevoegen aan een groep kan pas na deblokkeren.</string>
@@ -1021,23 +1021,23 @@
     <string name="TosUpdateDecline">Er zijn helaas geen andere mogelijkheden. In tegenstelling tot veel andere apps, gebruik Telegram de gegevens van onze gebruikers niet voor het tonen van gerichte advertenties of andere commerciële doeleinden. Telegram slaat alleen de informatie op die het nodig heeft om te functioneren als een veelzijdige clouddienst. Je kunt zelf aanpassen hoe je gegevens worden gebruikt in de Privacy- en Beveiligingsinstellingen.\n\nAls je niet akkoord gaat met de beperkte vereisten van Telegram, zullen we niet in staat zijn om je deze dienst aan te bieden.</string>
     <string name="TosDeclineDeleteAccount">Waarschuwing: dit zal ervoor zorgen dat je Telegram-account permanent wordt verwijderd, samen met alle data die je in de Telegram-cloud hebt opgeslagen.\n\nBelangrijk: je kunt het proces nu annuleren en je gegevens exporteren voordat je jouw account verwijdert, zodat je niet alles kwijtraakt. (Om dit te doen, kun je de nieuwste versie van Telegram Desktop openen en naar Instellingen &gt; Geavanceerd &gt; Telegram-gegevens Exporteren gaan.)</string>
     <!--permissions-->
-    <string name="PermissionStorageWithHint">**Telegram** heeft toegang tot je opslag nodig, zodat je foto\'s, video\'s, muziek en andere bestanden kunt verzenden en opslaan. Tik op Instellingen &gt; Machtigingen en schakel **Bestanden en media** aan.</string>
-    <string name="PermissionNoAudioWithHint">**Telegram** heeft toegang tot je microfoon nodig zodat je spraakberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** aan.</string>
-    <string name="PermissionNoAudioVideoWithHint">**Telegram** heeft toegang tot je microfoon nodig zodat je spraakberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** aan.</string>
-    <string name="PermissionNoCameraWithHint">**Telegram** heeft toegang tot je camera nodig zodat je foto\'s en video\'s kunt maken. Tik op Instellingen &gt; Machtigingen en schakel **Camera** aan.</string>
-    <string name="PermissionNoCameraMicVideo">**Telegram** heeft toegang tot je camera en microfoon nodig zodat je videoberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** en **Camera** aan.</string>
-    <string name="PermissionNoLocation">Telegram heeft toegang tot je locatie nodig om deze te kunnen delen met je vrienden.</string>
-    <string name="PermissionNoLocationStory">Telegram heeft toegang nodig tot je locatie zodat je het weerbericht in je verhalen kunt plaatsen.</string>
-    <string name="PermissionNoLocationFriends">**Telegram** heeft toegang tot je locatie nodig zodat je het met vrienden kunt delen. Tik op Instellingen &gt; Machtigingen en schakel **Locatie** aan.</string>
-    <string name="PermissionNoLocationNavigation">**Telegram** heeft toegang tot je locatie nodig zodat je aanwijzingen kunt krijgen. Tik op Instellingen &gt; Machtigingen en schakel **Locatie** aan.</string>
-    <string name="PermissionNoContactsSharing">**Telegram** heeft toegang tot je contacten nodig zodat je die met vrienden kunt delen. Tik op Instellingen &gt; Machtigingen en schakel **Contacten** aan.</string>
-    <string name="PermissionNoStorageAvatar">**Telegram** heeft toegang tot je opslag nodig zodat je profielfoto\'s s kunt uploaden. Tik op Instellingen &gt; Machtigingen en schakel **Bestanden en media** in.</string>
-    <string name="PermissionNoAudioStorageStory">**Telegram** heeft toegang tot je muziekbestanden nodig om ze aan je verhaal toe te voegen. Tik op Instellingen &gt; Machtigingen en schakel **Muziek en geluid** in.</string>
-    <string name="PermissionDrawAboveOtherApps">Telegram heeft de toestemming \'over andere apps tekenen\' nodig om video\'s af te spelen in beeld-in-beeld-modus.</string>
-    <string name="PermissionDrawAboveOtherAppsGroupCall">Met overlay-modus  kun je Push-To-Talk gebruiken en zien wie er aan het praten is zelfs als je Telegram niet in de voorgrond hebt.</string>
+    <string name="PermissionStorageWithHint">**Soneta** heeft toegang tot je opslag nodig, zodat je foto\'s, video\'s, muziek en andere bestanden kunt verzenden en opslaan. Tik op Instellingen &gt; Machtigingen en schakel **Bestanden en media** aan.</string>
+    <string name="PermissionNoAudioWithHint">**Soneta** heeft toegang tot je microfoon nodig zodat je spraakberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** aan.</string>
+    <string name="PermissionNoAudioVideoWithHint">**Soneta** heeft toegang tot je microfoon nodig zodat je spraakberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** aan.</string>
+    <string name="PermissionNoCameraWithHint">**Soneta** heeft toegang tot je camera nodig zodat je foto\'s en video\'s kunt maken. Tik op Instellingen &gt; Machtigingen en schakel **Camera** aan.</string>
+    <string name="PermissionNoCameraMicVideo">**Soneta** heeft toegang tot je camera en microfoon nodig zodat je videoberichten kunt versturen. Tik op Instellingen &gt; Machtigingen en schakel **Microfoon** en **Camera** aan.</string>
+    <string name="PermissionNoLocation">Soneta heeft toegang tot je locatie nodig om deze te kunnen delen met je vrienden.</string>
+    <string name="PermissionNoLocationStory">Soneta heeft toegang nodig tot je locatie zodat je het weerbericht in je verhalen kunt plaatsen.</string>
+    <string name="PermissionNoLocationFriends">**Soneta** heeft toegang tot je locatie nodig zodat je het met vrienden kunt delen. Tik op Instellingen &gt; Machtigingen en schakel **Locatie** aan.</string>
+    <string name="PermissionNoLocationNavigation">**Soneta** heeft toegang tot je locatie nodig zodat je aanwijzingen kunt krijgen. Tik op Instellingen &gt; Machtigingen en schakel **Locatie** aan.</string>
+    <string name="PermissionNoContactsSharing">**Soneta** heeft toegang tot je contacten nodig zodat je die met vrienden kunt delen. Tik op Instellingen &gt; Machtigingen en schakel **Contacten** aan.</string>
+    <string name="PermissionNoStorageAvatar">**Soneta** heeft toegang tot je opslag nodig zodat je profielfoto\'s s kunt uploaden. Tik op Instellingen &gt; Machtigingen en schakel **Bestanden en media** in.</string>
+    <string name="PermissionNoAudioStorageStory">**Soneta** heeft toegang tot je muziekbestanden nodig om ze aan je verhaal toe te voegen. Tik op Instellingen &gt; Machtigingen en schakel **Muziek en geluid** in.</string>
+    <string name="PermissionDrawAboveOtherApps">Soneta heeft de toestemming \'over andere apps tekenen\' nodig om video\'s af te spelen in beeld-in-beeld-modus.</string>
+    <string name="PermissionDrawAboveOtherAppsGroupCall">Met overlay-modus  kun je Push-To-Talk gebruiken en zien wie er aan het praten is zelfs als je Soneta niet in de voorgrond hebt.</string>
     <string name="PermissionOpenSettings">Instellingen</string>
-    <string name="PermissionXiaomiLockscreen">Sta Telegram toe om weer te kunnen geven op het vergrendelscherm om ervoor te zorgen dat oproepen goed werken.</string>
-    <string name="PermissionBackgroundLocation">Om je Live-locatie in deze chat te kunnen delen heeft Telegram constante toegang tot je locatie nodig, ook als deze op de achtergrond draait.\n\nWe gebruiken je locatie alleen voor de periode die jij instelt en je kunt het delen op ieder moment stoppen. We maken alleen gebruik van je locatiegegevens voor het delen ervan in deze chat.</string>
+    <string name="PermissionXiaomiLockscreen">Sta Soneta toe om weer te kunnen geven op het vergrendelscherm om ervoor te zorgen dat oproepen goed werken.</string>
+    <string name="PermissionBackgroundLocation">Om je Live-locatie in deze chat te kunnen delen heeft Soneta constante toegang tot je locatie nodig, ook als deze op de achtergrond draait.\n\nWe gebruiken je locatie alleen voor de periode die jij instelt en je kunt het delen op ieder moment stoppen. We maken alleen gebruik van je locatiegegevens voor het delen ervan in deze chat.</string>
     <string name="PermissionDrawAboveOtherAppsTitle">Beeld-in-beeld</string>
     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Videochatoverlay</string>
     <!--contacts shortcuts-->

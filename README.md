@@ -1,46 +1,54 @@
-## Telegram messenger for Android
+## Soneta for Android
 
-[Telegram](https://telegram.org) is a messaging app with a focus on speed and security. It’s superfast, simple and free.
-This repo contains the official source code for [Telegram App for Android](https://play.google.com/store/apps/details?id=org.telegram.messenger).
+Soneta is an unofficial messaging client for the [Telegram](https://telegram.org) network. It is a fork of
+[Telegram for Android](https://github.com/DrKLO/Telegram) and is not affiliated with or endorsed by Telegram.
 
-## Creating your Telegram Application
-
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
-
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
-
-### API, Protocol documentation
+Soneta is licensed under GNU GPL v. 2 or later, like the upstream project (see [LICENSE](LICENSE)).
 
 Telegram API manuals: https://core.telegram.org/api
 
-MTproto protocol manuals: https://core.telegram.org/mtproto
+MTProto protocol manuals: https://core.telegram.org/mtproto
+
+### Upstream
+
+The `upstream` branch mirrors DrKLO/Telegram. To pull a new upstream release into a review branch, run
+`scripts/sync-upstream.sh`. Java packages (`org.telegram.*`) are deliberately kept as is, so that
+upstream merges stay small. The Soneta branding lives in:
+
+- `gradle.properties`: `APP_PACKAGE` (the application id, `app.soneta.android`)
+- `TMessagesProj/src/main/res/values*/strings.xml`: `AppName` and the strings about the app itself
+- `TMessagesProj/src/main/java/org/telegram/messenger/SonetaBranding.java`: rebranding of cloud langpack strings
+- `TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java`
+- `TMessagesProj/src/main/res/xml/` (account type and contact MIME types)
 
 ### Compilation Guide
 
-**Note**: In order to support [reproducible builds](https://core.telegram.org/reproducible-builds), this repo contains dummy release.keystore,  google-services.json and filled variables inside BuildVars.java. Before publishing your own APKs please make sure to replace all these files with your own.
-
 You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android SDK 36.
 
-1. Clone the Telegram source code with its submodules:
+1. Clone the source code with its submodules:
    ```bash
-   git clone --recursive --shallow-submodules https://github.com/DrKLO/Telegram.git Telegram
+   git clone --recursive --shallow-submodules <repository-url> soneta
    ```
-   In case you forgot the `--recursive` flag, change to the `Telegram` directory and run:
+   In case you forgot the `--recursive` flag, run:
    ```bash
    git submodule init && git submodule update --init --recursive --depth=1
    ```
-2. Copy your release.keystore into TMessagesProj/config
-3. Fill out RELEASE_KEY_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties to access your  release.keystore
-4.  Go to https://console.firebase.google.com/, create two android apps with application IDs org.telegram.messenger and org.telegram.messenger.beta, turn on firebase messaging and download google-services.json, which should be copied to the same folder as TMessagesProj.
-5. Open the project in the Studio (note that it should be opened, NOT imported).
-6. Fill out values in TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java – there’s a link for each of the variables showing where and which data to obtain.
-7. You are ready to compile Telegram.
+2. Obtain your own `api_id` and `api_hash` at https://my.telegram.org and add them to `local.properties`
+   in the project root (it is git-ignored; start from `local.properties.example`), or export them as
+   environment variables:
+   ```properties
+   TELEGRAM_API_ID=123456
+   TELEGRAM_API_HASH=0123456789abcdef0123456789abcdef
+   ```
+3. Copy your release.keystore into TMessagesProj/config and fill out RELEASE_KEY_PASSWORD,
+   RELEASE_KEY_ALIAS, RELEASE_STORE_PASSWORD in gradle.properties.
+4. Go to https://console.firebase.google.com/, create Android apps with application IDs `app.soneta.android`,
+   `app.soneta.android.beta` and `app.soneta.android.web`, and replace the `google-services.json` files
+   (in TMessagesProj and the TMessagesProj_App* folders) with yours. The files in the repo are placeholders
+   carried over from upstream.
+5. Review the remaining values in `BuildVars.java` (SafetyNet key, Google auth client id, Huawei ids).
+6. Open the project in Android Studio (open, not import) and build.
 
 ### Localization
 
-We moved all translations to https://translations.telegram.org/en/android/. Please use it.
+Translations come from https://translations.telegram.org/en/android/ (cloud langpacks).

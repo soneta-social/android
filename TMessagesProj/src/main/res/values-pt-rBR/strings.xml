@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="AppName">Telegram</string>
-    <string name="AppNameBeta">Telegram Beta</string>
+    <string name="AppName">Soneta</string>
+    <string name="AppNameBeta">Soneta Beta</string>
     <string name="LanguageName">Português (Brasil)</string>
     <string name="English">Inglês</string>
     <string name="LanguageNameInEnglish">Portuguese (Brazil)</string>
@@ -678,7 +678,7 @@
     <string name="ClearSelectedCache">Limpar Selecionados</string>
     <string name="ClearCacheInfo">Libere espaço em disco no seu dispositivo; sua mídia ficará na nuvem.</string>
     <string name="ClearingCache">Limpando cache...</string>
-    <string name="ClearingCacheDescription">Por favor, fique nesta tela até o Telegram terminar a limpeza do seu cache.</string>
+    <string name="ClearingCacheDescription">Por favor, fique nesta tela até o Soneta terminar a limpeza do seu cache.</string>
     <string name="ChangePhoneNumber">Alterar Número de Telefone</string>
     <string name="ChangePhoneNumberInfo">Mova sua conta, chats e mídias para um novo número.</string>
     <string name="ChangePhoneNumberSuccessWithPhone">Seu número de telefone foi alterado para %1$s.</string>
@@ -707,9 +707,9 @@
     <string name="AuthAnotherClientInfo2">Use o Telegram Desktop para obter o código QR.</string>
     <string name="AuthAnotherClientInfo3">Escaneie o código QR para conectar à sua conta.</string>
     <string name="AuthAnotherClientUrl">Esse código pode ser usado para permitir que alguém entre na sua conta do Telegram.\n\nPara confirmar o login no Telegram, acesse Configurações &gt; Dispositivos &gt; Ler Código QR e escaneie o código.</string>
-    <string name="QRCodePermissionNoCameraWithHint">O **Telegram** precisa de acesso à câmera para você escanear Códigos QR. Toque em Configurações &gt; Permissões, e ative a **Câmera**.</string>
+    <string name="QRCodePermissionNoCameraWithHint">O **Soneta** precisa de acesso à câmera para você escanear Códigos QR. Toque em Configurações &gt; Permissões, e ative a **Câmera**.</string>
     <string name="SetProfilePhoto">Definir Foto do Perfil</string>
-    <string name="AppUpdate">Atualizar o Telegram</string>
+    <string name="AppUpdate">Atualizar o Soneta</string>
     <string name="AppUpdateVersionAndSize">Versão %1$s • %2$s</string>
     <string name="AppUpdateDownloading">Baixando... %1$d%%</string>
     <string name="AppUpdateNow">Atualizar Agora</string>
@@ -1023,8 +1023,8 @@
     <string name="DeleteAll">Apagar Tudo</string>
     <string name="StopLoadingTitle">Parar de carregar?</string>
     <string name="StopLoading">Deseja cancelar o carregamento?</string>
-    <string name="UpdateTelegram">Atualize o Telegram</string>
-    <string name="UpdateAppAlert">Desculpe, seu Telegram está desatualizado e não consegue atender a este pedido. Por favor, atualize o Telegram.</string>
+    <string name="UpdateTelegram">Atualize o Soneta</string>
+    <string name="UpdateAppAlert">Desculpe, seu Soneta está desatualizado e não consegue atender a este pedido. Por favor, atualize o Soneta.</string>
     <string name="InvalidPhoneNumber">Número de telefone inválido. Por favor, verifique o número e tente de novo.</string>
     <string name="PleaseLoginPassport">Por favor, entre com sua conta do Telegram para usar o Telegram Passport.</string>
     <string name="BannedPhoneNumber">Este número de telefone está banido.</string>
@@ -1134,10 +1134,10 @@
     <string name="SecretLinkPreviewAlert">Ativar a prévia estendida de links em Chats Secretos? Note que a prévia é gerada nos servidores do Telegram.</string>
     <string name="SecretChatContextBotAlert">Os bots inline são fornecidos por desenvolvedores terceiros. Para o bot funcionar, os símbolos que você digita depois do nome de usuário do bot são enviados para o respectivo desenvolvedor.</string>
     <string name="EditMessageError">Desculpe, você não pode editar essa mensagem.</string>
-    <string name="AllowReadCall">Permita o acesso às ligações ao Telegram, assim podemos automaticamente adicionar o código para você.</string>
-    <string name="AllowReadCallAndLog">Por favor, permita que o Telegram receba chamadas e leia o registro de chamadas para que possamos inserir automaticamente seu código para você.</string>
-    <string name="AllowReadCallLog">Por favor, permita que o Telegram leia o registro de chamadas para inserir automaticamente o seu código para você.</string>
-    <string name="AllowFillNumber">Por favor, permita que o Telegram receba chamadas. Assim podemos confirmar o seu número de telefone automaticamente.</string>
+    <string name="AllowReadCall">Permita o acesso às ligações ao Soneta, assim podemos automaticamente adicionar o código para você.</string>
+    <string name="AllowReadCallAndLog">Por favor, permita que o Soneta receba chamadas e leia o registro de chamadas para que possamos inserir automaticamente seu código para você.</string>
+    <string name="AllowReadCallLog">Por favor, permita que o Soneta leia o registro de chamadas para inserir automaticamente o seu código para você.</string>
+    <string name="AllowFillNumber">Por favor, permita que o Soneta receba chamadas. Assim podemos confirmar o seu número de telefone automaticamente.</string>
     <string name="UserRestricted">Você não tem permissão para isso.</string>
     <string name="YouBlockedUser">Desculpe, você bloqueou este usuário ou bot e por isso não pode adicioná-lo a grupos. Desbloqueie para prosseguir.</string>
     <string name="AddAdminErrorNotAMember">Você não pode adicionar esse usuário como admin porque ele não é membro deste grupo e você não tem permissão para adicioná-lo.</string>
@@ -1172,23 +1172,23 @@
     <string name="TosUpdateDecline">Infelizmente, não há outras opções. Ao contrário de outros aplicativos, o Telegram não usa dados do usuário para direcionamento de anúncios ou outros fins comerciais. O Telegram armazena apenas as informações necessárias para funcionar como um serviço de nuvem rico em recursos. Você pode ajustar como seus dados são usados nas configurações de Privacidade e Segurança.\n\nSe você não se sentir confortável com as necessidades modestas do Telegram, não será possível fornecermos a você esse serviço.</string>
     <string name="TosDeclineDeleteAccount">Atenção, isso apagará irreversivelmente sua conta do Telegram e todos os dados armazenados na nuvem do Telegram.\n\nImportante: em vez de perder tudo, você pode Cancelar agora e exportar seus dados primeiro. (Para fazer isso, abra o Telegram Desktop atualizado e vá em Configurações &gt; Exportar Dados do Telegram.)</string>
     <!--permissions-->
-    <string name="PermissionStorageWithHint">O **Telegram** precisa de acesso ao armazenamento para enviar e salvar fotos, vídeos, músicas e outros documentos. Toque em Configurações &gt; Permissões e ative **Arquivos e mídia**.</string>
-    <string name="PermissionNoAudioWithHint">O **Telegram** precisa de acesso ao seu microfone para enviar mensagens de voz. Toque em Configurações &gt; Permissões, e ative **Microfone**.</string>
-    <string name="PermissionNoAudioVideoWithHint">O **Telegram** precisa de acesso ao seu microfone para você enviar mensagens de voz. Toque em Configurações &gt; Permissões, e ative **Microfone**.</string>
-    <string name="PermissionNoCameraWithHint">O **Telegram** precisa de acesso à câmera para tirar fotos e gravar vídeos. Toque em Configurações &gt; Permissões, e ative **Câmera**.</string>
-    <string name="PermissionNoCameraMicVideo">O **Telegram** precisa de acesso ao seu microfone e à câmera para enviar mensagens de vídeo. Toque em Configurações &gt; Permissões, e ative **Microfone** e **Câmera**.</string>
-    <string name="PermissionNoLocation">Telegram precisa acessar sua localização para que você possa compartilhar com seus amigos.</string>
-    <string name="PermissionNoLocationStory">O Telegram precisa acessar sua localização para você poder adicionar o widget de tempo aos seus stories.</string>
-    <string name="PermissionNoLocationFriends">O **Telegram** precisa acessar a localização para você compartilhar com seus amigos. Toque em Configurações &gt; Permissões e ative **Localização**.</string>
-    <string name="PermissionNoLocationNavigation">O **Telegram** precisa acessar a sua localização para você obter direções. Toque em Configurações &gt; Permissões e ative **Localização**.</string>
-    <string name="PermissionNoContactsSharing">O **Telegram** precisa acessar os seus contatos para você poder compartilhar com os seus amigos. Toque em Configurações &gt; Permissões e ative **Contatos**.</string>
-    <string name="PermissionNoStorageAvatar">O **Telegram** precisa de acesso ao armazenamento para enviar a foto de perfil. Toque em Configurações &gt; Permissões e ative **Arquivos e mídia**.</string>
-    <string name="PermissionNoAudioStorageStory">O **Telegram** precisa de acesso aos arquivos de música para adicioná-los ao seu story. Toque em Configurações &gt; Permissões e ative **Música e Áudio**.</string>
-    <string name="PermissionDrawAboveOtherApps">Para reproduzir vídeos no modo PiP, o Telegram precisa de acesso para aparecer sobre outros apps.</string>
-    <string name="PermissionDrawAboveOtherAppsGroupCall">O modo flutuante permite usar o recurso \"Aperte para Falar\" e também ver quem está falando até mesmo quando você estiver fora do Telegram.</string>
+    <string name="PermissionStorageWithHint">O **Soneta** precisa de acesso ao armazenamento para enviar e salvar fotos, vídeos, músicas e outros documentos. Toque em Configurações &gt; Permissões e ative **Arquivos e mídia**.</string>
+    <string name="PermissionNoAudioWithHint">O **Soneta** precisa de acesso ao seu microfone para enviar mensagens de voz. Toque em Configurações &gt; Permissões, e ative **Microfone**.</string>
+    <string name="PermissionNoAudioVideoWithHint">O **Soneta** precisa de acesso ao seu microfone para você enviar mensagens de voz. Toque em Configurações &gt; Permissões, e ative **Microfone**.</string>
+    <string name="PermissionNoCameraWithHint">O **Soneta** precisa de acesso à câmera para tirar fotos e gravar vídeos. Toque em Configurações &gt; Permissões, e ative **Câmera**.</string>
+    <string name="PermissionNoCameraMicVideo">O **Soneta** precisa de acesso ao seu microfone e à câmera para enviar mensagens de vídeo. Toque em Configurações &gt; Permissões, e ative **Microfone** e **Câmera**.</string>
+    <string name="PermissionNoLocation">Soneta precisa acessar sua localização para que você possa compartilhar com seus amigos.</string>
+    <string name="PermissionNoLocationStory">O Soneta precisa acessar sua localização para você poder adicionar o widget de tempo aos seus stories.</string>
+    <string name="PermissionNoLocationFriends">O **Soneta** precisa acessar a localização para você compartilhar com seus amigos. Toque em Configurações &gt; Permissões e ative **Localização**.</string>
+    <string name="PermissionNoLocationNavigation">O **Soneta** precisa acessar a sua localização para você obter direções. Toque em Configurações &gt; Permissões e ative **Localização**.</string>
+    <string name="PermissionNoContactsSharing">O **Soneta** precisa acessar os seus contatos para você poder compartilhar com os seus amigos. Toque em Configurações &gt; Permissões e ative **Contatos**.</string>
+    <string name="PermissionNoStorageAvatar">O **Soneta** precisa de acesso ao armazenamento para enviar a foto de perfil. Toque em Configurações &gt; Permissões e ative **Arquivos e mídia**.</string>
+    <string name="PermissionNoAudioStorageStory">O **Soneta** precisa de acesso aos arquivos de música para adicioná-los ao seu story. Toque em Configurações &gt; Permissões e ative **Música e Áudio**.</string>
+    <string name="PermissionDrawAboveOtherApps">Para reproduzir vídeos no modo PiP, o Soneta precisa de acesso para aparecer sobre outros apps.</string>
+    <string name="PermissionDrawAboveOtherAppsGroupCall">O modo flutuante permite usar o recurso \"Aperte para Falar\" e também ver quem está falando até mesmo quando você estiver fora do Soneta.</string>
     <string name="PermissionOpenSettings">Configurações</string>
-    <string name="PermissionXiaomiLockscreen">Por favor, permita que o Telegram seja mostrado na tela de bloqueio para que as chamadas possam funcionar corretamente.</string>
-    <string name="PermissionBackgroundLocation">Para enviar a sua localização ao vivo neste chat, o Telegram precisa de acesso contínuo à sua localização, inclusive enquanto o app estiver em segundo plano.\n\nO Telegram acessará a sua localização somente pela duração que você escolher e você pode parar de compartilhar a qualquer momento. Não usaremos a sua localização para nenhum outro motivo além de compartilhar neste chat.</string>
+    <string name="PermissionXiaomiLockscreen">Por favor, permita que o Soneta seja mostrado na tela de bloqueio para que as chamadas possam funcionar corretamente.</string>
+    <string name="PermissionBackgroundLocation">Para enviar a sua localização ao vivo neste chat, o Soneta precisa de acesso contínuo à sua localização, inclusive enquanto o app estiver em segundo plano.\n\nO Soneta acessará a sua localização somente pela duração que você escolher e você pode parar de compartilhar a qualquer momento. Não usaremos a sua localização para nenhum outro motivo além de compartilhar neste chat.</string>
     <string name="PermissionDrawAboveOtherAppsTitle">Picture-in-Picture</string>
     <string name="PermissionDrawAboveOtherAppsGroupCallTitle">Chat de vídeo flutuante</string>
     <!--Intro view-->
