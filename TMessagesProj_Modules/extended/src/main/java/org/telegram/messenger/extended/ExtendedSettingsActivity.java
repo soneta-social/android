@@ -31,6 +31,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_KEEP_REMOVED_CHATS = 12;
     private static final int ID_GHOST_SCHEDULED_SEND = 13;
     private static final int ID_GHOST_READ_ON_REPLY = 14;
+    private static final int ID_GHOST_EXCEPTIONS = 15;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -65,6 +66,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         items.add(UItem.asHeader(getString(R.string.SonetaGhostMode)));
         items.add(UItem.asCheck(ID_GHOST_MODE, getString(R.string.SonetaGhostModeEnable)).setChecked(ExtendedSettings.ghostMode.get()));
+        items.add(UItem.asButton(ID_GHOST_EXCEPTIONS, getString(R.string.SonetaGhostExceptions), String.valueOf(GhostMode.getExceptions(currentAccount).size())).setEnabled(ExtendedSettings.ghostMode.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaGhostModeInfo)));
 
         final boolean enabled = ExtendedSettings.ghostMode.get();
@@ -147,6 +149,11 @@ public class ExtendedSettingsActivity extends UniversalFragment {
             case ID_FILTERS_ENABLED:
                 ExtendedSettings.filtersEnabled.toggle();
                 break;
+            case ID_GHOST_EXCEPTIONS:
+                if (ExtendedSettings.ghostMode.get()) {
+                    presentFragment(new GhostExceptionsActivity());
+                }
+                return;
             case ID_FILTERS:
                 if (ExtendedSettings.filtersEnabled.get()) {
                     presentFragment(new MessageFiltersActivity());

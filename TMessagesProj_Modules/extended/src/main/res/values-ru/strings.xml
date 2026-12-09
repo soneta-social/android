@@ -5,6 +5,13 @@
     <string name="SonetaGhostMode">Режим призрака</string>
     <string name="SonetaGhostModeEnable">Режим призрака</string>
     <string name="SonetaGhostModeInfo">Читайте чаты и смотрите истории так, чтобы другие об этом не знали. Сообщения и истории отмечаются прочитанными только на этом устройстве.</string>
+    <string name="SonetaGhostExceptions">Чаты без режима призрака</string>
+    <string name="SonetaGhostExceptionsInfo">В этих чатах отметки о прочтении, «печатает…» и отправка работают как обычно. Нажмите на чат, чтобы снова включить в нём режим призрака.</string>
+    <string name="SonetaGhostExceptionsEmpty">Выключить режим призрака в отдельном чате можно в меню этого чата.</string>
+    <string name="SonetaGhostExceptionAdd">Выключить режим призрака здесь</string>
+    <string name="SonetaGhostExceptionRemove">Включить режим призрака здесь</string>
+    <string name="SonetaGhostExceptionAdded">В этом чате режим призрака выключен</string>
+    <string name="SonetaGhostExceptionRemoved">В этом чате режим призрака включён</string>
     <string name="SonetaGhostModeHide">В режиме призрака</string>
     <string name="SonetaGhostReadReceipts">Не отправлять отметки о прочтении</string>
     <string name="SonetaGhostStoryViews">Не отправлять просмотры историй</string>

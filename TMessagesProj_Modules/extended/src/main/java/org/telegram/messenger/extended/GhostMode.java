@@ -12,6 +12,11 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+
+import java.util.ArrayList;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -33,6 +38,9 @@ final class GhostMode {
     // The last date handed out for each account and dialog.
     private static final ConcurrentHashMap<String, Integer> scheduleDates = new ConcurrentHashMap<>();
 
+    // Chats where ghost mode is off, keyed by the account's user and the dialog; loaded lazily.
+    private static volatile Set<String> exceptions;
+
     private GhostMode() {
     }
 
@@ -49,7 +57,7 @@ final class GhostMode {
     /** Whether the dialog's read receipt goes to the server; uses up a read the user asked for. */
     static boolean sendsReadReceipt(int account, long dialogId) {
         final Long until = allowedReads.remove(account + ":" + dialogId);
-        return until != null && until > SystemClock.elapsedRealtime() || !hidesReadReceipts();
+        return until != null && until > SystemClock.elapsedRealtime() || !hidesReadReceipts() || isExcepted(account, dialogId);
     }
 
     static boolean hidesStoryViews() {
@@ -64,6 +72,61 @@ final class GhostMode {
         return ExtendedSettings.ghostMode.get() && ExtendedSettings.ghostHideTyping.get();
     }
 
+    private static String exceptionKey(int account, long dialogId) {
+        return UserConfig.getInstance(account).getClientUserId() + ":" + dialogId;
+    }
+
+    private static Set<String> exceptions() {
+        Set<String> set = exceptions;
+        if (set == null) {
+            set = ConcurrentHashMap.newKeySet();
+            final String json = ExtendedSettings.ghostExceptions.get();
+            if (!json.isEmpty()) {
+                try {
+                    final JSONArray array = new JSONArray(json);
+                    for (int i = 0; i < array.length(); i++) {
+                        set.add(array.getString(i));
+                    }
+                } catch (JSONException ignored) {
+                }
+            }
+            exceptions = set;
+        }
+        return set;
+    }
+
+    /** Whether the user turned ghost mode off in this chat. */
+    static boolean isExcepted(int account, long dialogId) {
+        return exceptions().contains(exceptionKey(account, dialogId));
+    }
+
+    /** Turns ghost mode off in the chat, or back on; returns whether it is now off there. */
+    static synchronized boolean toggleException(int account, long dialogId) {
+        final Set<String> set = exceptions();
+        final String key = exceptionKey(account, dialogId);
+        final boolean excepted = !set.remove(key);
+        if (excepted) {
+            set.add(key);
+        }
+        ExtendedSettings.ghostExceptions.set(new JSONArray(set).toString());
+        return excepted;
+    }
+
+    /** The chats where the account's user turned ghost mode off. */
+    static ArrayList<Long> getExceptions(int account) {
+        final String prefix = UserConfig.getInstance(account).getClientUserId() + ":";
+        final ArrayList<Long> dialogs = new ArrayList<>();
+        for (String key : exceptions()) {
+            if (key.startsWith(prefix)) {
+                try {
+                    dialogs.add(Long.parseLong(key.substring(prefix.length())));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        return dialogs;
+    }
+
     static boolean sendsScheduled() {
         return ExtendedSettings.ghostMode.get() && ExtendedSettings.ghostScheduledSend.get();
     }
@@ -71,7 +134,7 @@ final class GhostMode {
     /** The date to schedule a message sent now for, or 0 to send it at once. */
     static int scheduleDate(int account, long dialogId) {
         // Secret chats cannot schedule, and a message scheduled to Saved Messages is a reminder.
-        if (!sendsScheduled() || DialogObject.isEncryptedDialog(dialogId) || dialogId == UserConfig.getInstance(account).getClientUserId()) {
+        if (!sendsScheduled() || isExcepted(account, dialogId) || DialogObject.isEncryptedDialog(dialogId) || dialogId == UserConfig.getInstance(account).getClientUserId()) {
             return 0;
         }
         final int now = ConnectionsManager.getInstance(account).getCurrentTime();
@@ -119,7 +182,8 @@ final class GhostMode {
                         sendOffline(account);
                     }
                     // Replying shows the user read the chat anyway: let the server know.
-                    if (hidesReadReceipts() && ExtendedSettings.ghostReadOnReply.get() && args.length > 3 && args[3] instanceof Long) {
+                    if (hidesReadReceipts() && ExtendedSettings.ghostReadOnReply.get() && args.length > 3 && args[3] instanceof Long
+                            && !isExcepted(account, (Long) args[3])) {
                         readOnServer(account, (Long) args[3]);
                     }
                 }, NotificationCenter.messageReceivedByServer);
