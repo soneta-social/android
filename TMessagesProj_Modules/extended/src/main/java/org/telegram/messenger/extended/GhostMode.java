@@ -5,9 +5,11 @@ import android.os.SystemClock;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_account;
 
 import java.util.concurrent.ConcurrentHashMap;
@@ -92,9 +94,21 @@ final class GhostMode {
         return date != null && date == message.messageOwner.date;
     }
 
+    /** Reads the chat on the server, up to its last message; false if there is nothing to read. */
+    static boolean readOnServer(int account, long dialogId) {
+        final MessagesController controller = MessagesController.getInstance(account);
+        final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+        if (dialog == null || dialog.top_message == 0 && dialog.last_message_date == 0) {
+            return false;
+        }
+        allowReadOnce(account, dialogId);
+        controller.markDialogAsRead(dialogId, dialog.top_message, dialog.top_message, dialog.last_message_date, false, 0, 0, true, 0);
+        return true;
+    }
+
     /**
      * The server shows the user online when they send a message; tell it they are offline again
-     * once it has the message.
+     * once it has the message. In ghost mode, also read the chat on the server if the user asked to.
      */
     static void goOfflineAfterSending() {
         AndroidUtilities.runOnUIThread(() -> {
@@ -103,6 +117,10 @@ final class GhostMode {
                 NotificationCenter.getInstance(account).addObserver((id, accountId, args) -> {
                     if (hidesOnline()) {
                         sendOffline(account);
+                    }
+                    // Replying shows the user read the chat anyway: let the server know.
+                    if (hidesReadReceipts() && ExtendedSettings.ghostReadOnReply.get() && args.length > 3 && args[3] instanceof Long) {
+                        readOnServer(account, (Long) args[3]);
                     }
                 }, NotificationCenter.messageReceivedByServer);
             }

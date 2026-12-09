@@ -30,6 +30,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_EDITED_MARK = 11;
     private static final int ID_KEEP_REMOVED_CHATS = 12;
     private static final int ID_GHOST_SCHEDULED_SEND = 13;
+    private static final int ID_GHOST_READ_ON_REPLY = 14;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -71,6 +72,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_GHOST_READ_RECEIPTS, getString(R.string.SonetaGhostReadReceipts)).setChecked(ExtendedSettings.ghostHideReadReceipts.get()).setEnabled(enabled));
         items.add(UItem.asCheck(ID_GHOST_STORY_VIEWS, getString(R.string.SonetaGhostStoryViews)).setChecked(ExtendedSettings.ghostHideStoryViews.get()).setEnabled(enabled));
         items.add(UItem.asCheck(ID_GHOST_ONLINE, getString(R.string.SonetaGhostOnline)).setChecked(ExtendedSettings.ghostHideOnline.get()).setEnabled(enabled));
+        items.add(UItem.asCheck(ID_GHOST_READ_ON_REPLY, getString(R.string.SonetaGhostReadOnReply)).setChecked(ExtendedSettings.ghostReadOnReply.get()).setEnabled(enabled && ExtendedSettings.ghostHideReadReceipts.get()));
         items.add(UItem.asCheck(ID_GHOST_TYPING, getString(R.string.SonetaGhostTyping)).setChecked(ExtendedSettings.ghostHideTyping.get()).setEnabled(enabled));
         items.add(UItem.asShadow(getString(R.string.SonetaGhostModeHideInfo)));
         items.add(UItem.asCheck(ID_GHOST_SCHEDULED_SEND, getString(R.string.SonetaGhostScheduledSend)).setChecked(ExtendedSettings.ghostScheduledSend.get()).setEnabled(enabled));
@@ -126,6 +128,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                 break;
             case ID_GHOST_TYPING:
                 ExtendedSettings.ghostHideTyping.toggle();
+                break;
+            case ID_GHOST_READ_ON_REPLY:
+                ExtendedSettings.ghostReadOnReply.toggle();
                 break;
             case ID_GHOST_SCHEDULED_SEND:
                 ExtendedSettings.ghostScheduledSend.toggle();

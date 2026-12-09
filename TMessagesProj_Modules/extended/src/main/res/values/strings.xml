@@ -10,6 +10,7 @@
     <string name="SonetaGhostStoryViews">Don\'t send story views</string>
     <string name="SonetaGhostOnline">Stay offline</string>
     <string name="SonetaGhostTyping">Don\'t send typing</string>
+    <string name="SonetaGhostReadOnReply">Read the chat when I reply</string>
     <string name="SonetaGhostModeHideInfo">Chats stay unread on the server, so your other devices still show them unread. Ghost mode goes against Telegram\'s API terms for third-party apps.</string>
     <string name="SonetaGhostScheduledSend">Send as scheduled</string>
     <string name="SonetaGhostScheduledSendInfo">Each message goes out scheduled 12 seconds ahead, so the server does not show you online when you send it. Until then it waits in scheduled messages. Not in secret chats and Saved Messages.</string>
