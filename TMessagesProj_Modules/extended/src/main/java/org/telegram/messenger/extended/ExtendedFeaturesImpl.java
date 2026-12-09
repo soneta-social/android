@@ -84,6 +84,16 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     }
 
     @Override
+    public int getGhostScheduleDate(int account, long dialogId) {
+        return GhostMode.scheduleDate(account, dialogId);
+    }
+
+    @Override
+    public boolean isGhostScheduled(int account, MessageObject message) {
+        return GhostMode.isScheduledByGhostMode(account, message);
+    }
+
+    @Override
     public boolean shouldSendTyping(int account, long dialogId) {
         return !GhostMode.hidesTyping();
     }

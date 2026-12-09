@@ -11,6 +11,8 @@
     <string name="SonetaGhostOnline">Оставаться не в сети</string>
     <string name="SonetaGhostTyping">Не показывать «печатает…»</string>
     <string name="SonetaGhostModeHideInfo">На сервере чаты остаются непрочитанными, поэтому на других ваших устройствах они так и выглядят. Режим призрака нарушает правила Telegram API для сторонних приложений.</string>
+    <string name="SonetaGhostScheduledSend">Отправлять как отложенные</string>
+    <string name="SonetaGhostScheduledSendInfo">Сообщение уходит отложенным на 12 секунд, поэтому при отправке сервер не показывает вас в сети. До отправки оно лежит в отложенных сообщениях. Не действует в секретных чатах и «Избранном».</string>
     <string name="SonetaMessageHistory">История сообщений</string>
     <string name="SonetaKeepDeleted">Сохранять удалённые сообщения</string>
     <string name="SonetaKeepEdits">Сохранять историю изменений</string>

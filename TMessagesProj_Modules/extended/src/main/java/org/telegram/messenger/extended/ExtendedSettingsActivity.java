@@ -29,6 +29,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_DELETED_MARK = 10;
     private static final int ID_EDITED_MARK = 11;
     private static final int ID_KEEP_REMOVED_CHATS = 12;
+    private static final int ID_GHOST_SCHEDULED_SEND = 13;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -72,6 +73,8 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_GHOST_ONLINE, getString(R.string.SonetaGhostOnline)).setChecked(ExtendedSettings.ghostHideOnline.get()).setEnabled(enabled));
         items.add(UItem.asCheck(ID_GHOST_TYPING, getString(R.string.SonetaGhostTyping)).setChecked(ExtendedSettings.ghostHideTyping.get()).setEnabled(enabled));
         items.add(UItem.asShadow(getString(R.string.SonetaGhostModeHideInfo)));
+        items.add(UItem.asCheck(ID_GHOST_SCHEDULED_SEND, getString(R.string.SonetaGhostScheduledSend)).setChecked(ExtendedSettings.ghostScheduledSend.get()).setEnabled(enabled));
+        items.add(UItem.asShadow(getString(R.string.SonetaGhostScheduledSendInfo)));
 
         items.add(UItem.asHeader(getString(R.string.SonetaMessageHistory)));
         items.add(UItem.asCheck(ID_KEEP_DELETED, getString(R.string.SonetaKeepDeleted)).setChecked(ExtendedSettings.keepDeletedMessages.get()));
@@ -123,6 +126,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                 break;
             case ID_GHOST_TYPING:
                 ExtendedSettings.ghostHideTyping.toggle();
+                break;
+            case ID_GHOST_SCHEDULED_SEND:
+                ExtendedSettings.ghostScheduledSend.toggle();
                 break;
             case ID_KEEP_DELETED:
                 ExtendedSettings.keepDeletedMessages.toggle();

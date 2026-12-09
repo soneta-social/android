@@ -3,6 +3,8 @@ package org.telegram.messenger.extended;
 import android.os.SystemClock;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
@@ -21,6 +23,13 @@ final class GhostMode {
     // Dialogs whose next read receipt goes through, keyed by account and dialog, with when it
     // stops: an allowance Telegram does not use must not let a later, hidden read through.
     private static final ConcurrentHashMap<String, Long> allowedReads = new ConcurrentHashMap<>();
+    // How far ahead a message the user sends is scheduled. The server sends it then without
+    // showing the user online; a date too close to the present could already be past.
+    private static final int SCHEDULE_DELAY_S = 12;
+    // An album's parts are sent one by one; those that come within this long get the same date.
+    private static final int SCHEDULE_REUSE_S = 3;
+    // The last date handed out for each account and dialog.
+    private static final ConcurrentHashMap<String, Integer> scheduleDates = new ConcurrentHashMap<>();
 
     private GhostMode() {
     }
@@ -51,6 +60,36 @@ final class GhostMode {
 
     static boolean hidesTyping() {
         return ExtendedSettings.ghostMode.get() && ExtendedSettings.ghostHideTyping.get();
+    }
+
+    static boolean sendsScheduled() {
+        return ExtendedSettings.ghostMode.get() && ExtendedSettings.ghostScheduledSend.get();
+    }
+
+    /** The date to schedule a message sent now for, or 0 to send it at once. */
+    static int scheduleDate(int account, long dialogId) {
+        // Secret chats cannot schedule, and a message scheduled to Saved Messages is a reminder.
+        if (!sendsScheduled() || DialogObject.isEncryptedDialog(dialogId) || dialogId == UserConfig.getInstance(account).getClientUserId()) {
+            return 0;
+        }
+        final int now = ConnectionsManager.getInstance(account).getCurrentTime();
+        final String key = account + ":" + dialogId;
+        final Integer last = scheduleDates.get(key);
+        if (last != null && last - now >= SCHEDULE_DELAY_S - SCHEDULE_REUSE_S && last - now <= SCHEDULE_DELAY_S) {
+            return last;
+        }
+        final int date = now + SCHEDULE_DELAY_S;
+        scheduleDates.put(key, date);
+        return date;
+    }
+
+    /** Whether ghost mode scheduled the message, rather than the user. */
+    static boolean isScheduledByGhostMode(int account, MessageObject message) {
+        if (message == null || !message.scheduled || message.messageOwner == null) {
+            return false;
+        }
+        final Integer date = scheduleDates.get(account + ":" + message.getDialogId());
+        return date != null && date == message.messageOwner.date;
     }
 
     /**

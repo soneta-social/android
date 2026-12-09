@@ -13,6 +13,7 @@ public final class ExtendedSettings {
     public static final Setting ghostHideStoryViews = new Setting("ghost_hide_story_views", true);
     public static final Setting ghostHideOnline = new Setting("ghost_hide_online", true);
     public static final Setting ghostHideTyping = new Setting("ghost_hide_typing", true);
+    public static final Setting ghostScheduledSend = new Setting("ghost_scheduled_send", false);
     public static final Setting keepDeletedMessages = new Setting("keep_deleted_messages", true);
     public static final Setting keepEditHistory = new Setting("keep_edit_history", true);
     public static final Setting keepRemovedChats = new Setting("keep_removed_chats", true);
