@@ -38,6 +38,8 @@
     <string name="SonetaFilters">Фильтры сообщений</string>
     <string name="SonetaFiltersEnable">Скрывать подходящие сообщения</string>
     <string name="SonetaFiltersInfo">Сообщения, текст которых подходит под фильтр, скрываются во всех чатах. Фильтры — регулярные выражения без учёта регистра; ваши собственные сообщения видны всегда. Изменения применяются, когда вы снова откроете чат.</string>
+    <string name="SonetaHideBlocked">Скрывать сообщения заблокированных</string>
+    <string name="SonetaHideBlockedInfo">Сообщения пользователей и каналов, которых вы заблокировали, не показываются в группах и комментариях. В уже открытом чате изменение видно после повторного открытия.</string>
     <string name="SonetaFilterAdd">Добавить фильтр</string>
     <string name="SonetaFilterEdit">Изменить фильтр</string>
     <string name="SonetaFilterHint">Слово или регулярное выражение, например казино|крипта.</string>

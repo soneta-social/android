@@ -158,7 +158,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public boolean hidesMessage(MessageObject message) {
-        return MessageFilters.hides(message);
+        return MessageFilters.hides(message) || BlockedMessages.hides(message);
     }
 
     /** The word for deleted messages, the user's or the stock one. */
