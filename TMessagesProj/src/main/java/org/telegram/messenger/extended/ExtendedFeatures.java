@@ -1,6 +1,9 @@
 package org.telegram.messenger.extended;
 
+import androidx.annotation.Nullable;
+
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.ui.ActionBar.BaseFragment;
 
 /**
  * Features that only the standalone APK ships (ghost mode, keeping deleted messages and the like).
@@ -26,13 +29,39 @@ public interface ExtendedFeatures {
         return false;
     }
 
-    /** Whether to mark messages read on the server when the user reads them. */
+    /** The title of the extended features' entry in Settings; shown when isAvailable(). */
+    default CharSequence getSettingsTitle() {
+        return null;
+    }
+
+    /** The subtitle of the extended features' entry in Settings. */
+    default CharSequence getSettingsSubtitle() {
+        return null;
+    }
+
+    /** The screen the Settings entry opens. */
+    @Nullable
+    default BaseFragment createSettingsFragment() {
+        return null;
+    }
+
+    /** Whether to mark messages read on the server, and voice and video messages listened to. */
     default boolean shouldSendReadReceipts(int account, long dialogId) {
+        return true;
+    }
+
+    /** Whether to tell the server which stories the user viewed. */
+    default boolean shouldSendStoryViews(int account) {
         return true;
     }
 
     /** Whether to report the user online to the server. */
     default boolean shouldSendOnlineStatus(int account) {
+        return true;
+    }
+
+    /** Whether to send typing, recording and other chat actions, emoji interactions included. */
+    default boolean shouldSendTyping(int account, long dialogId) {
         return true;
     }
 

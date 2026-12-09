@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SonetaExtended">Soneta Extended</string>
+    <string name="SonetaExtendedInfo">Ghost mode</string>
+    <string name="SonetaGhostMode">Ghost mode</string>
+    <string name="SonetaGhostModeEnable">Ghost mode</string>
+    <string name="SonetaGhostModeInfo">Read chats and view stories without others knowing. Messages and stories are marked read on this device only.</string>
+    <string name="SonetaGhostModeHide">In ghost mode</string>
+    <string name="SonetaGhostReadReceipts">Don\'t send read receipts</string>
+    <string name="SonetaGhostStoryViews">Don\'t send story views</string>
+    <string name="SonetaGhostOnline">Stay offline</string>
+    <string name="SonetaGhostTyping">Don\'t send typing</string>
+    <string name="SonetaGhostModeHideInfo">Chats stay unread on the server, so your other devices still show them unread. Ghost mode goes against Telegram\'s API terms for third-party apps.</string>
+</resources>
