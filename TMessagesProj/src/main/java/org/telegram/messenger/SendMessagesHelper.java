@@ -53,6 +53,7 @@ import androidx.core.view.inputmethod.InputContentInfoCompat;
 
 import org.json.JSONObject;
 import org.telegram.messenger.audioinfo.AudioInfo;
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.messenger.support.SparseLongArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
 import org.telegram.messenger.utils.tlutils.AmountUtils;
@@ -2236,7 +2237,7 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         boolean forwardFromMyName,
         boolean hideCaption,
         boolean notify,
-        int scheduleDate,
+        int requestedScheduleDate,
         int scheduleRepeatPeriod,
         MessageObject replyToTopMsg,
         int video_timestamp,
@@ -2247,6 +2248,9 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
         if (messages == null || messages.isEmpty()) {
             return 0;
         }
+        // Soneta: forwards too may go out scheduled a few seconds ahead in ghost mode.
+        final int scheduleDate = requestedScheduleDate == 0 && suggestionParams == null && monoForumPeerId == 0 ?
+                ExtendedFeatures.get().getGhostScheduleDate(currentAccount, peer) : requestedScheduleDate;
         int sendResult = 0;
         long myId = getUserConfig().getClientUserId();
         boolean isChannel = false;
@@ -4533,6 +4537,14 @@ public class SendMessagesHelper extends BaseController implements NotificationCe
                 sendMessage(sendMessageParams);
             });
             return;
+        }
+
+        // Soneta: in ghost mode a message the user sends now may go out scheduled a few seconds
+        // ahead, so that the server does not show them online.
+        if (scheduleDate == 0 && retryMessageObject == null && ephemeralReceiverBotId == 0 && !isWelcomeMessageTemplate
+                && quick_reply_shortcut == null && quick_reply_shortcut_id == 0 && replyToStoryItem == null && sendingStory == null
+                && sendMessageParams.suggestionParams == null && sendMessageParams.monoForumPeer == 0) {
+            scheduleDate = ExtendedFeatures.get().getGhostScheduleDate(currentAccount, peer);
         }
 
         if (replyQuote != null && replyQuote.message != null && replyToMsg != null) {

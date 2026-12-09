@@ -82,6 +82,19 @@ public interface ExtendedFeatures {
         return true;
     }
 
+    /**
+     * The date to schedule a message the user sends now for, so that sending it does not show
+     * them online, or 0 to send it at once as usual.
+     */
+    default int getGhostScheduleDate(int account, long dialogId) {
+        return 0;
+    }
+
+    /** Whether the message was scheduled by getGhostScheduleDate rather than by the user. */
+    default boolean isGhostScheduled(int account, MessageObject message) {
+        return false;
+    }
+
     /** Whether to send typing, recording and other chat actions, emoji interactions included. */
     default boolean shouldSendTyping(int account, long dialogId) {
         return true;
