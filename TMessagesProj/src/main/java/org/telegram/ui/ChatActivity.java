@@ -1735,6 +1735,8 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
     private final static int mark_read_on_server = 76;
+    private final static int ghost_exception = 77;
+    private ActionBarMenuItem.Item ghostExceptionItem;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -3932,6 +3934,11 @@ public class ChatActivity extends BaseFragment implements
                     });
                 } else if (id == mark_read_on_server) {
                     ExtendedFeatures.get().markReadOnServer(ChatActivity.this, dialog_id);
+                } else if (id == ghost_exception) {
+                    ExtendedFeatures.get().toggleGhostException(ChatActivity.this, dialog_id);
+                    if (ghostExceptionItem != null) {
+                        ghostExceptionItem.setText(ExtendedFeatures.get().getGhostExceptionTitle(currentAccount, dialog_id));
+                    }
                 } else if (id == chat_enc_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4513,6 +4520,11 @@ public class ChatActivity extends BaseFragment implements
             // Soneta: in ghost mode the standalone APK reads a chat on the server only when asked.
             if (!isTopic && chatMode == MODE_DEFAULT && ExtendedFeatures.get().hidesReadReceipts(currentAccount)) {
                 headerItem.lazilyAddSubItem(mark_read_on_server, R.drawable.msg_markread, ExtendedFeatures.get().getMarkReadOnServerTitle());
+            }
+            // Soneta: ghost mode can be turned off in a single chat.
+            final CharSequence ghostExceptionTitle = !isTopic && chatMode == MODE_DEFAULT ? ExtendedFeatures.get().getGhostExceptionTitle(currentAccount, dialog_id) : null;
+            if (ghostExceptionTitle != null) {
+                ghostExceptionItem = headerItem.lazilyAddSubItem(ghost_exception, R.drawable.msg_stories_stealth, ghostExceptionTitle);
             }
             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,

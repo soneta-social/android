@@ -68,6 +68,19 @@ public interface ExtendedFeatures {
         return null;
     }
 
+    /**
+     * The chat menu's title for turning ghost mode off or back on in this chat, or null to leave
+     * the entry out.
+     */
+    @Nullable
+    default CharSequence getGhostExceptionTitle(int account, long dialogId) {
+        return null;
+    }
+
+    /** Turns ghost mode off in the chat, or back on. */
+    default void toggleGhostException(BaseFragment fragment, long dialogId) {
+    }
+
     /** Reads the chat on the server, up to its last message. */
     default void markReadOnServer(BaseFragment fragment, long dialogId) {
     }

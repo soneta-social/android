@@ -19,6 +19,8 @@ public final class ExtendedSettings {
     public static final Setting keepEditHistory = new Setting("keep_edit_history", true);
     public static final Setting keepRemovedChats = new Setting("keep_removed_chats", true);
     public static final Setting filtersEnabled = new Setting("filters_enabled", true);
+    /** Chats where ghost mode is off, as a JSON array of "userId:dialogId" keys. */
+    public static final TextSetting ghostExceptions = new TextSetting("ghost_exceptions");
     /** The filters' regular expressions, as a JSON array. */
     public static final TextSetting messageFilters = new TextSetting("message_filters");
     /** The word for deleted messages; empty for the stock one. */

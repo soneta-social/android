@@ -71,6 +71,21 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     }
 
     @Override
+    public CharSequence getGhostExceptionTitle(int account, long dialogId) {
+        if (!ExtendedSettings.ghostMode.get()) {
+            return null;
+        }
+        return getString(GhostMode.isExcepted(account, dialogId) ? R.string.SonetaGhostExceptionRemove : R.string.SonetaGhostExceptionAdd);
+    }
+
+    @Override
+    public void toggleGhostException(BaseFragment fragment, long dialogId) {
+        final boolean excepted = GhostMode.toggleException(fragment.getCurrentAccount(), dialogId);
+        BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip,
+            getString(excepted ? R.string.SonetaGhostExceptionAdded : R.string.SonetaGhostExceptionRemoved)).show();
+    }
+
+    @Override
     public boolean shouldSendStoryViews(int account) {
         return !GhostMode.hidesStoryViews();
     }
@@ -92,7 +107,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public boolean shouldSendTyping(int account, long dialogId) {
-        return !GhostMode.hidesTyping();
+        return !GhostMode.hidesTyping() || GhostMode.isExcepted(account, dialogId);
     }
 
     @Override
