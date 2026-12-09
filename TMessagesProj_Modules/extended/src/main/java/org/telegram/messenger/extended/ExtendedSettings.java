@@ -15,6 +15,13 @@ public final class ExtendedSettings {
     public static final Setting ghostHideTyping = new Setting("ghost_hide_typing", true);
     public static final Setting keepDeletedMessages = new Setting("keep_deleted_messages", true);
     public static final Setting keepEditHistory = new Setting("keep_edit_history", true);
+    public static final Setting filtersEnabled = new Setting("filters_enabled", true);
+    /** The filters' regular expressions, as a JSON array. */
+    public static final TextSetting messageFilters = new TextSetting("message_filters");
+    /** The word for deleted messages; empty for the stock one. */
+    public static final TextSetting deletedMark = new TextSetting("deleted_mark");
+    /** The word for edited messages; empty for the stock one. */
+    public static final TextSetting editedMark = new TextSetting("edited_mark");
 
     private ExtendedSettings() {
     }
@@ -46,6 +53,28 @@ public final class ExtendedSettings {
             this.value = value;
             preferences().edit().putBoolean(key, value).apply();
             return value;
+        }
+    }
+
+    public static final class TextSetting {
+        private final String key;
+        private volatile String value;
+
+        private TextSetting(String key) {
+            this.key = key;
+        }
+
+        public String get() {
+            String value = this.value;
+            if (value == null) {
+                value = this.value = preferences().getString(key, "");
+            }
+            return value;
+        }
+
+        public void set(String value) {
+            this.value = value == null ? "" : value;
+            preferences().edit().putString(key, this.value).apply();
         }
     }
 }

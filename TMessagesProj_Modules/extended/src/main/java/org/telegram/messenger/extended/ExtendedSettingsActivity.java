@@ -24,6 +24,10 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_GHOST_TYPING = 5;
     private static final int ID_KEEP_DELETED = 6;
     private static final int ID_KEEP_EDITS = 7;
+    private static final int ID_FILTERS_ENABLED = 8;
+    private static final int ID_FILTERS = 9;
+    private static final int ID_DELETED_MARK = 10;
+    private static final int ID_EDITED_MARK = 11;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -72,6 +76,32 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_KEEP_DELETED, getString(R.string.SonetaKeepDeleted)).setChecked(ExtendedSettings.keepDeletedMessages.get()));
         items.add(UItem.asCheck(ID_KEEP_EDITS, getString(R.string.SonetaKeepEdits)).setChecked(ExtendedSettings.keepEditHistory.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaMessageHistoryInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.SonetaMarks)));
+        items.add(UItem.asButton(ID_DELETED_MARK, getString(R.string.SonetaDeletedMarkTitle), ExtendedFeaturesImpl.deletedMark()));
+        items.add(UItem.asButton(ID_EDITED_MARK, getString(R.string.SonetaEditedMarkTitle), ExtendedFeaturesImpl.editedMark()));
+        items.add(UItem.asShadow(getString(R.string.SonetaMarksInfo)));
+
+        items.add(UItem.asHeader(getString(R.string.SonetaFilters)));
+        items.add(UItem.asCheck(ID_FILTERS_ENABLED, getString(R.string.SonetaFiltersEnable)).setChecked(ExtendedSettings.filtersEnabled.get()));
+        items.add(UItem.asButton(ID_FILTERS, getString(R.string.SonetaFilters), String.valueOf(MessageFilters.getAll().size())).setEnabled(ExtendedSettings.filtersEnabled.get()));
+        items.add(UItem.asShadow(getString(R.string.SonetaFiltersInfo)));
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (listView != null) {
+            // The filters' count may have changed on their screen.
+            listView.adapter.update(false);
+        }
+    }
+
+    private void editMark(ExtendedSettings.TextSetting setting, int titleRes) {
+        TextInputDialog.show(this, getString(titleRes), getString(R.string.SonetaMarkHint), setting.get(), true, null, text -> {
+            setting.set(text);
+            listView.adapter.update(true);
+        }, null);
     }
 
     @Override
@@ -98,6 +128,20 @@ public class ExtendedSettingsActivity extends UniversalFragment {
             case ID_KEEP_EDITS:
                 ExtendedSettings.keepEditHistory.toggle();
                 break;
+            case ID_FILTERS_ENABLED:
+                ExtendedSettings.filtersEnabled.toggle();
+                break;
+            case ID_FILTERS:
+                if (ExtendedSettings.filtersEnabled.get()) {
+                    presentFragment(new MessageFiltersActivity());
+                }
+                return;
+            case ID_DELETED_MARK:
+                editMark(ExtendedSettings.deletedMark, R.string.SonetaDeletedMarkTitle);
+                return;
+            case ID_EDITED_MARK:
+                editMark(ExtendedSettings.editedMark, R.string.SonetaEditedMarkTitle);
+                return;
             default:
                 return;
         }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
-    <string name="SonetaExtendedInfo">Режим призрака, история сообщений</string>
+    <string name="SonetaExtendedInfo">Режим призрака, история сообщений, фильтры</string>
     <string name="SonetaGhostMode">Режим призрака</string>
     <string name="SonetaGhostModeEnable">Режим призрака</string>
     <string name="SonetaGhostModeInfo">Читайте чаты и смотрите истории так, чтобы другие об этом не знали. Сообщения и истории отмечаются прочитанными только на этом устройстве.</string>
@@ -20,4 +20,15 @@
     <string name="SonetaEditHistoryCurrent">Сейчас</string>
     <string name="SonetaMarkReadOnServer">Прочитать на сервере</string>
     <string name="SonetaMarkedReadOnServer">Теперь чат прочитан и для собеседников.</string>
+    <string name="SonetaMarks">Пометки</string>
+    <string name="SonetaDeletedMarkTitle">Удалённые сообщения</string>
+    <string name="SonetaEditedMarkTitle">Изменённые сообщения</string>
+    <string name="SonetaMarkHint">Слово перед временем сообщения. Оставьте пустым, чтобы вернуть стандартное.</string>
+    <string name="SonetaMarksInfo">Выберите, что показывать перед временем удалённых и изменённых сообщений, например эмодзи.</string>
+    <string name="SonetaFilters">Фильтры сообщений</string>
+    <string name="SonetaFiltersEnable">Скрывать подходящие сообщения</string>
+    <string name="SonetaFiltersInfo">Сообщения, текст которых подходит под фильтр, скрываются во всех чатах. Фильтры — регулярные выражения без учёта регистра; ваши собственные сообщения видны всегда. Изменения применяются, когда вы снова откроете чат.</string>
+    <string name="SonetaFilterAdd">Добавить фильтр</string>
+    <string name="SonetaFilterEdit">Изменить фильтр</string>
+    <string name="SonetaFilterHint">Слово или регулярное выражение, например казино|крипта.</string>
 </resources>

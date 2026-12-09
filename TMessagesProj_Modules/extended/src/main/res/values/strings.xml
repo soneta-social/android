@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
-    <string name="SonetaExtendedInfo">Ghost mode, message history</string>
+    <string name="SonetaExtendedInfo">Ghost mode, message history, filters</string>
     <string name="SonetaGhostMode">Ghost mode</string>
     <string name="SonetaGhostModeEnable">Ghost mode</string>
     <string name="SonetaGhostModeInfo">Read chats and view stories without others knowing. Messages and stories are marked read on this device only.</string>
@@ -20,4 +20,15 @@
     <string name="SonetaEditHistoryCurrent">Now</string>
     <string name="SonetaMarkReadOnServer">Read on server</string>
     <string name="SonetaMarkedReadOnServer">The chat is read for others too.</string>
+    <string name="SonetaMarks">Marks</string>
+    <string name="SonetaDeletedMarkTitle">Deleted messages</string>
+    <string name="SonetaEditedMarkTitle">Edited messages</string>
+    <string name="SonetaMarkHint">The word shown before the message\'s time. Leave it empty for the default.</string>
+    <string name="SonetaMarksInfo">Choose the words shown before the time of deleted and edited messages, an emoji for example.</string>
+    <string name="SonetaFilters">Message filters</string>
+    <string name="SonetaFiltersEnable">Hide matching messages</string>
+    <string name="SonetaFiltersInfo">Messages whose text matches a filter are hidden in all chats. Filters are regular expressions and ignore case; your own messages always show. Changes apply when you reopen a chat.</string>
+    <string name="SonetaFilterAdd">Add filter</string>
+    <string name="SonetaFilterEdit">Edit filter</string>
+    <string name="SonetaFilterHint">A word or a regular expression, such as casino|crypto.</string>
 </resources>

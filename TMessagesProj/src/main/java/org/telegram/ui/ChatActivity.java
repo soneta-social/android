@@ -22415,7 +22415,8 @@ public class ChatActivity extends BaseFragment implements
             }
 
             TLRPC.MessageAction action = obj.messageOwner.action;
-            if (obj.type < 0 || loadIndex == 1 && action instanceof TLRPC.TL_messageActionChatMigrateTo) {
+            // Soneta: the standalone APK's message filters leave matching messages out, after the paging bookkeeping above.
+            if (obj.type < 0 || loadIndex == 1 && action instanceof TLRPC.TL_messageActionChatMigrateTo || ExtendedFeatures.get().hidesMessage(obj)) {
                 continue;
             }
 
@@ -26984,7 +26985,7 @@ public class ChatActivity extends BaseFragment implements
                     scrollToLastMessage(true, false);
                     return;
                 }
-                if (obj.type < 0 || messagesDict[0].indexOfKey(messageId) >= 0) {
+                if (obj.type < 0 || messagesDict[0].indexOfKey(messageId) >= 0 || ExtendedFeatures.get().hidesMessage(obj)) {
                     continue;
                 }
                 if (currentChat != null && currentChat.creator && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && (action instanceof TLRPC.TL_messageActionChatCreate || action instanceof TLRPC.TL_messageActionChatEditPhoto && messages.size() < 2)) {
@@ -27120,7 +27121,7 @@ public class ChatActivity extends BaseFragment implements
                 if (avatarContainer != null && currentEncryptedChat != null && action instanceof TLRPC.TL_messageEncryptedAction && action.encryptedAction instanceof TLRPC.TL_decryptedMessageActionSetMessageTTL) {
                     avatarContainer.setTime(action.encryptedAction.ttl_seconds, true);
                 }
-                if (obj.type < 0 || messagesDict[0].indexOfKey(messageId) >= 0) {
+                if (obj.type < 0 || messagesDict[0].indexOfKey(messageId) >= 0 || ExtendedFeatures.get().hidesMessage(obj)) {
                     continue;
                 }
                 if (currentChat != null && currentChat.creator && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && (action instanceof TLRPC.TL_messageActionChatCreate || action instanceof TLRPC.TL_messageActionChatEditPhoto && messages.size() < 2)) {

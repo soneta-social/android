@@ -109,7 +109,30 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
         if (message == null || !MessageHistory.getInstance().isDeleted(message)) {
             return null;
         }
-        return getString(R.string.SonetaDeletedMark);
+        return deletedMark();
+    }
+
+    @Override
+    public String getEditedMark() {
+        final String mark = ExtendedSettings.editedMark.get();
+        return mark.isEmpty() ? null : mark;
+    }
+
+    @Override
+    public boolean hidesMessage(MessageObject message) {
+        return MessageFilters.hides(message);
+    }
+
+    /** The word for deleted messages, the user's or the stock one. */
+    static String deletedMark() {
+        final String mark = ExtendedSettings.deletedMark.get();
+        return mark.isEmpty() ? getString(R.string.SonetaDeletedMark) : mark;
+    }
+
+    /** The word for edited messages, the user's or the stock one. */
+    static String editedMark() {
+        final String mark = ExtendedSettings.editedMark.get();
+        return mark.isEmpty() ? getString(org.telegram.messenger.R.string.EditedMessage) : mark;
     }
 
     @Override
