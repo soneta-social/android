@@ -15,6 +15,9 @@ import app.soneta.extended.R;
 /** The standalone APK's ExtendedFeatures. */
 public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
+    /** How opaque a message kept after its deletion is drawn. */
+    private static final float DELETED_MESSAGE_ALPHA = 0.5f;
+
     public ExtendedFeaturesImpl() {
         GhostMode.goOfflineAfterSending();
         MessageHistory.getInstance();
@@ -121,6 +124,11 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     @Override
     public void showRemovedChatNotice(BaseFragment fragment) {
         BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, getString(R.string.SonetaRemovedChatNotice)).show();
+    }
+
+    @Override
+    public float getMessageAlpha(MessageObject message) {
+        return message != null && MessageHistory.getInstance().isDeleted(message) ? DELETED_MESSAGE_ALPHA : 1f;
     }
 
     @Override

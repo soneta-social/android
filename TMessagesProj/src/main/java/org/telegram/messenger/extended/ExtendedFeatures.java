@@ -117,6 +117,11 @@ public interface ExtendedFeatures {
         return null;
     }
 
+    /** The message's opacity in the chat, below 1 to fade it, as for a deleted message. */
+    default float getMessageAlpha(MessageObject message) {
+        return 1f;
+    }
+
     /** The word before an edited message's time, in place of "edited", or null for the stock one. */
     @Nullable
     default String getEditedMark() {
