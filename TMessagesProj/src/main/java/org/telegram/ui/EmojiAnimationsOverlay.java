@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.Emoji;
@@ -881,6 +882,10 @@ public class EmojiAnimationsOverlay implements NotificationCenter.NotificationCe
 
     private void sendCurrentTaps() {
         if (lastTappedMsgId == 0) {
+            return;
+        }
+        if (!ExtendedFeatures.get().shouldSendTyping(currentAccount, dialogId)) {
+            clearSendingInfo();
             return;
         }
         TLRPC.TL_sendMessageEmojiInteraction interaction = new TLRPC.TL_sendMessageEmojiInteraction();

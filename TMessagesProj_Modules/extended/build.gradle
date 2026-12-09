@@ -28,4 +28,6 @@ repositories {
 
 dependencies {
     implementation project(':TMessagesProj')
+    // The core's list views extend androidx.core classes, and the core does not expose them.
+    implementation 'androidx.core:core:1.16.0'
 }
