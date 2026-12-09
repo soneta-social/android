@@ -7,6 +7,7 @@ import com.android.build.api.variant.ApplicationVariant
 import com.android.build.gradle.internal.res.LinkApplicationAndroidResourcesTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.kotlin.dsl.register
 import org.telegram.tasks.GenerateStringResourceIdsAssetTask
@@ -15,9 +16,14 @@ import org.telegram.tasks.TelegramStringsTask
 
 /**
  * `telegramApp { apkName = "app.apk" }` in an app module: the file name of every APK it builds.
+ *
+ * `stringModules = [":Some:module"]`: library modules whose strings.xml join the app's strings.
+ * LocaleController reads strings from the assets TelegramStringsTask builds, not from Android
+ * resources, so a module's strings it doesn't list there show as "LOC_ERR".
  */
 abstract class TelegramAppExtension {
     abstract val apkName: Property<String>
+    abstract val stringModules: ListProperty<String>
 }
 
 class TelegramBuildAppPlugin : Plugin<Project> {
@@ -69,6 +75,13 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                     },
                     project.fileTree("src/main/res/values") {
                         include("strings.xml")
+                    },
+                    telegramApp.stringModules.map { paths ->
+                        paths.map { path ->
+                            project.project(path).fileTree("src/main/res/values") {
+                                include("strings.xml")
+                            }
+                        }
                     }
                 )
 
@@ -78,6 +91,13 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                     },
                     project.fileTree("src/main/res") {
                         include("values-*/strings.xml")
+                    },
+                    telegramApp.stringModules.map { paths ->
+                        paths.map { path ->
+                            project.project(path).fileTree("src/main/res") {
+                                include("values-*/strings.xml")
+                            }
+                        }
                     }
                 )
 

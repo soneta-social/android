@@ -148,6 +148,8 @@ android {
 // Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
 telegramApp {
     apkName = "app.apk"
+    // The extended features' strings: LocaleController reads strings from the generated assets only.
+    stringModules = [':TMessagesProj_Modules:extended']
 }
 
 apply plugin: 'com.google.gms.google-services'
