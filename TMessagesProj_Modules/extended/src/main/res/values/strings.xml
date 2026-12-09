@@ -40,6 +40,16 @@
     <string name="SonetaFiltersInfo">Messages whose text matches a filter are hidden in all chats. Filters are regular expressions and ignore case; your own messages always show. Changes apply when you reopen a chat.</string>
     <string name="SonetaHideBlocked">Hide messages from blocked users</string>
     <string name="SonetaHideBlockedInfo">Messages from users and channels you blocked don\'t show in groups and comments. Chats already open show the change when you reopen them.</string>
+    <string name="SonetaShowIds">Show IDs</string>
+    <string name="SonetaShowIdsInfo">Profiles show the ID of a user, group or channel, and the message menu shows the message\'s details. Tap an ID to copy it.</string>
+    <string name="SonetaId">ID</string>
+    <string name="SonetaIdCopied">ID copied to clipboard.</string>
+    <string name="SonetaMessageDetails">Details</string>
+    <string name="SonetaMessageId">Message ID</string>
+    <string name="SonetaChatId">Chat ID</string>
+    <string name="SonetaSenderId">Sender ID</string>
+    <string name="SonetaForwardedFromId">Forwarded from ID</string>
+    <string name="SonetaMessageDate">Date</string>
     <string name="SonetaFilterAdd">Add filter</string>
     <string name="SonetaFilterEdit">Edit filter</string>
     <string name="SonetaFilterHint">A word or a regular expression, such as casino|crypto.</string>
