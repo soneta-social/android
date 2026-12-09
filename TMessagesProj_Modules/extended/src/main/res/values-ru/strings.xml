@@ -18,4 +18,6 @@
     <string name="SonetaDeletedMark">удалено</string>
     <string name="SonetaEditHistory">История изменений</string>
     <string name="SonetaEditHistoryCurrent">Сейчас</string>
+    <string name="SonetaMarkReadOnServer">Прочитать на сервере</string>
+    <string name="SonetaMarkedReadOnServer">Теперь чат прочитан и для собеседников.</string>
 </resources>

@@ -54,6 +54,24 @@ public interface ExtendedFeatures {
         return true;
     }
 
+    /** Whether reading a chat stays on this device; the chat menu then offers to read it on the server. */
+    default boolean hidesReadReceipts(int account) {
+        return false;
+    }
+
+    /** Lets the next read receipt for the dialog through, for a read the user asked for. */
+    default void allowReadReceiptsOnce(int account, long dialogId) {
+    }
+
+    /** The chat menu's title for reading the chat on the server. */
+    default CharSequence getMarkReadOnServerTitle() {
+        return null;
+    }
+
+    /** Reads the chat on the server, up to its last message. */
+    default void markReadOnServer(BaseFragment fragment, long dialogId) {
+    }
+
     /** Whether to tell the server which stories the user viewed. */
     default boolean shouldSendStoryViews(int account) {
         return true;

@@ -3,8 +3,10 @@ package org.telegram.messenger.extended;
 import static org.telegram.messenger.LocaleController.getString;
 
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.BulletinFactory;
 
 import java.util.ArrayList;
 
@@ -40,7 +42,35 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public boolean shouldSendReadReceipts(int account, long dialogId) {
-        return !GhostMode.hidesReadReceipts();
+        return GhostMode.sendsReadReceipt(account, dialogId);
+    }
+
+    @Override
+    public boolean hidesReadReceipts(int account) {
+        return GhostMode.hidesReadReceipts();
+    }
+
+    @Override
+    public void allowReadReceiptsOnce(int account, long dialogId) {
+        GhostMode.allowReadOnce(account, dialogId);
+    }
+
+    @Override
+    public CharSequence getMarkReadOnServerTitle() {
+        return getString(R.string.SonetaMarkReadOnServer);
+    }
+
+    @Override
+    public void markReadOnServer(BaseFragment fragment, long dialogId) {
+        final int account = fragment.getCurrentAccount();
+        final MessagesController controller = MessagesController.getInstance(account);
+        final TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+        if (dialog == null || dialog.top_message == 0 && dialog.last_message_date == 0) {
+            return;
+        }
+        GhostMode.allowReadOnce(account, dialogId);
+        controller.markDialogAsRead(dialogId, dialog.top_message, dialog.top_message, dialog.last_message_date, false, 0, 0, true, 0);
+        BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, getString(R.string.SonetaMarkedReadOnServer)).show();
     }
 
     @Override
