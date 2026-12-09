@@ -8,6 +8,7 @@
 
 package org.telegram.ui;
 
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.utils.wallpaper.drawable.MotionBackgroundDrawable;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -1302,6 +1303,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_SEND_MONEY = 117;
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
+    public final static int OPTION_EDIT_HISTORY = 120;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -35686,6 +35688,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_EDIT_HISTORY: {
+                ExtendedFeatures.get().showEditHistory(this, selectedObject);
+                break;
+            }
             case OPTION_VIEW_STATISTICS: {
                 final AlertDialog[] progressDialog = new AlertDialog[]{new AlertDialog(getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, themeDelegate)};
                 final int requestId = PollStatisticsBottomSheet.loadStatistics(currentAccount, selectedObject.getDialogId(), selectedObject.getId(), stats -> {
@@ -47705,6 +47711,12 @@ public class ChatActivity extends BaseFragment implements
                     items.add(LocaleController.getString(R.string.Edit));
                     options.add(OPTION_EDIT);
                     icons.add(R.drawable.msg_edit);
+                }
+                // Soneta: the standalone APK keeps earlier versions of edited messages.
+                if (ExtendedFeatures.get().hasEditHistory(selectedObject)) {
+                    items.add(ExtendedFeatures.get().getEditHistoryTitle());
+                    options.add(OPTION_EDIT_HISTORY);
+                    icons.add(R.drawable.msg_recent);
                 }
                 if (ChatObject.isMonoForum(currentChat) && selectedObject.getGroupId() == 0 && selectedObjectGroup == null && message != null && message.messageOwner != null && message.messageOwner.suggested_post == null && message.messageOwner.action == null) {
                     items.add(LocaleController.getString(R.string.EditOfferAdd));

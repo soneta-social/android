@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
-    <string name="SonetaExtendedInfo">Режим призрака</string>
+    <string name="SonetaExtendedInfo">Режим призрака, история сообщений</string>
     <string name="SonetaGhostMode">Режим призрака</string>
     <string name="SonetaGhostModeEnable">Режим призрака</string>
     <string name="SonetaGhostModeInfo">Читайте чаты и смотрите истории так, чтобы другие об этом не знали. Сообщения и истории отмечаются прочитанными только на этом устройстве.</string>
@@ -11,4 +11,11 @@
     <string name="SonetaGhostOnline">Оставаться не в сети</string>
     <string name="SonetaGhostTyping">Не показывать «печатает…»</string>
     <string name="SonetaGhostModeHideInfo">На сервере чаты остаются непрочитанными, поэтому на других ваших устройствах они так и выглядят. Режим призрака нарушает правила Telegram API для сторонних приложений.</string>
+    <string name="SonetaMessageHistory">История сообщений</string>
+    <string name="SonetaKeepDeleted">Сохранять удалённые сообщения</string>
+    <string name="SonetaKeepEdits">Сохранять историю изменений</string>
+    <string name="SonetaMessageHistoryInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Чтобы увидеть прошлые версии изменённого сообщения, нажмите на него и удерживайте. Сохраняются только сообщения, уже загруженные на это устройство, и не сохраняются исчезающие по таймеру.</string>
+    <string name="SonetaDeletedMark">удалено</string>
+    <string name="SonetaEditHistory">История изменений</string>
+    <string name="SonetaEditHistoryCurrent">Сейчас</string>
 </resources>

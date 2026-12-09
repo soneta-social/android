@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
-    <string name="SonetaExtendedInfo">Ghost mode</string>
+    <string name="SonetaExtendedInfo">Ghost mode, message history</string>
     <string name="SonetaGhostMode">Ghost mode</string>
     <string name="SonetaGhostModeEnable">Ghost mode</string>
     <string name="SonetaGhostModeInfo">Read chats and view stories without others knowing. Messages and stories are marked read on this device only.</string>
@@ -11,4 +11,11 @@
     <string name="SonetaGhostOnline">Stay offline</string>
     <string name="SonetaGhostTyping">Don\'t send typing</string>
     <string name="SonetaGhostModeHideInfo">Chats stay unread on the server, so your other devices still show them unread. Ghost mode goes against Telegram\'s API terms for third-party apps.</string>
+    <string name="SonetaMessageHistory">Message history</string>
+    <string name="SonetaKeepDeleted">Keep deleted messages</string>
+    <string name="SonetaKeepEdits">Keep edit history</string>
+    <string name="SonetaMessageHistoryInfo">Deleted messages stay in the chat, marked deleted. Long-press an edited message to see its earlier versions. Only messages this device has loaded are kept, and not those that disappear on a timer.</string>
+    <string name="SonetaDeletedMark">deleted</string>
+    <string name="SonetaEditHistory">Edit history</string>
+    <string name="SonetaEditHistoryCurrent">Now</string>
 </resources>

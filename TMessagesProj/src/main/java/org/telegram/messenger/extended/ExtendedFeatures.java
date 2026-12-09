@@ -2,7 +2,11 @@ package org.telegram.messenger.extended;
 
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessageObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 /**
@@ -65,8 +69,35 @@ public interface ExtendedFeatures {
         return true;
     }
 
-    /** Whether to keep a message locally when the server deletes it. */
-    default boolean shouldKeepDeletedMessages(int account, long dialogId) {
+    /**
+     * The server deleted these messages: returns those to delete on this device too. The rest
+     * stay in the chat, marked deleted. The dialog is 0 for messages outside channels.
+     */
+    default ArrayList<Integer> onMessagesDeleted(int account, long dialogId, ArrayList<Integer> ids) {
+        return ids;
+    }
+
+    /** The server sent a new version of this message; it is not stored on this device yet. */
+    default void onMessageEdited(int account, TLRPC.Message message) {
+    }
+
+    /** The mark to show before the message's time, such as "deleted", or null. */
+    @Nullable
+    default String getMessageMark(MessageObject message) {
+        return null;
+    }
+
+    /** Whether the message has earlier versions to show. */
+    default boolean hasEditHistory(MessageObject message) {
         return false;
+    }
+
+    /** The message menu's title for the edit history. */
+    default CharSequence getEditHistoryTitle() {
+        return null;
+    }
+
+    /** Shows the message's earlier versions. */
+    default void showEditHistory(BaseFragment fragment, MessageObject message) {
     }
 }

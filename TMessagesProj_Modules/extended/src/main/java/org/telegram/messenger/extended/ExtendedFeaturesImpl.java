@@ -2,7 +2,11 @@ package org.telegram.messenger.extended;
 
 import static org.telegram.messenger.LocaleController.getString;
 
+import org.telegram.messenger.MessageObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
+
+import java.util.ArrayList;
 
 import app.soneta.extended.R;
 
@@ -11,6 +15,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     public ExtendedFeaturesImpl() {
         GhostMode.goOfflineAfterSending();
+        MessageHistory.getInstance();
     }
 
     @Override
@@ -51,5 +56,44 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     @Override
     public boolean shouldSendTyping(int account, long dialogId) {
         return !GhostMode.hidesTyping();
+    }
+
+    @Override
+    public ArrayList<Integer> onMessagesDeleted(int account, long dialogId, ArrayList<Integer> ids) {
+        if (!ExtendedSettings.keepDeletedMessages.get() || ids == null || ids.isEmpty()) {
+            return ids;
+        }
+        MessageHistory.getInstance().keepDeleted(account, dialogId, ids);
+        return new ArrayList<>();
+    }
+
+    @Override
+    public void onMessageEdited(int account, TLRPC.Message message) {
+        if (ExtendedSettings.keepEditHistory.get()) {
+            MessageHistory.getInstance().keepEarlierVersion(account, message);
+        }
+    }
+
+    @Override
+    public String getMessageMark(MessageObject message) {
+        if (message == null || !MessageHistory.getInstance().isDeleted(message)) {
+            return null;
+        }
+        return getString(R.string.SonetaDeletedMark);
+    }
+
+    @Override
+    public boolean hasEditHistory(MessageObject message) {
+        return message != null && MessageHistory.getInstance().hasEdits(message);
+    }
+
+    @Override
+    public CharSequence getEditHistoryTitle() {
+        return getString(R.string.SonetaEditHistory);
+    }
+
+    @Override
+    public void showEditHistory(BaseFragment fragment, MessageObject message) {
+        EditHistoryDialog.show(fragment, message);
     }
 }
