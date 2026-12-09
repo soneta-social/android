@@ -1304,6 +1304,7 @@ public class ChatActivity extends BaseFragment implements
     public final static int OPTION_STOP_LIVE_LOCATION = 118;
     public final static int OPTION_GIFT_ONCHAIN_OFFER_DECLINE = 119;
     public final static int OPTION_EDIT_HISTORY = 120;
+    public final static int OPTION_MESSAGE_DETAILS = 121;
 
     private final static int[] allowedNotificationsDuringChatListAnimations = new int[]{
             NotificationCenter.messagesRead,
@@ -35719,6 +35720,10 @@ public class ChatActivity extends BaseFragment implements
                 }
                 break;
             }
+            case OPTION_MESSAGE_DETAILS: {
+                ExtendedFeatures.get().showMessageDetails(this, selectedObject);
+                break;
+            }
             case OPTION_EDIT_HISTORY: {
                 ExtendedFeatures.get().showEditHistory(this, selectedObject);
                 break;
@@ -47748,6 +47753,13 @@ public class ChatActivity extends BaseFragment implements
                     items.add(ExtendedFeatures.get().getEditHistoryTitle());
                     options.add(OPTION_EDIT_HISTORY);
                     icons.add(R.drawable.msg_recent);
+                }
+                // Soneta: the standalone APK shows the message's IDs.
+                final CharSequence detailsTitle = ExtendedFeatures.get().getMessageDetailsTitle(selectedObject);
+                if (detailsTitle != null) {
+                    items.add(detailsTitle);
+                    options.add(OPTION_MESSAGE_DETAILS);
+                    icons.add(R.drawable.msg_info);
                 }
                 if (ChatObject.isMonoForum(currentChat) && selectedObject.getGroupId() == 0 && selectedObjectGroup == null && message != null && message.messageOwner != null && message.messageOwner.suggested_post == null && message.messageOwner.action == null) {
                     items.add(LocaleController.getString(R.string.EditOfferAdd));

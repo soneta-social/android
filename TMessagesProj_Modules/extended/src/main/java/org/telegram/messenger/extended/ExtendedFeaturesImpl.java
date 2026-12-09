@@ -157,6 +157,31 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     }
 
     @Override
+    public CharSequence getPeerIdText(int account, long peerId) {
+        return ExtendedSettings.showIds.get() && peerId != 0 ? PeerIds.format(account, peerId) : null;
+    }
+
+    @Override
+    public CharSequence getPeerIdTitle() {
+        return getString(R.string.SonetaId);
+    }
+
+    @Override
+    public void copyPeerId(BaseFragment fragment, long peerId) {
+        PeerIds.copy(fragment, PeerIds.format(fragment.getCurrentAccount(), peerId));
+    }
+
+    @Override
+    public CharSequence getMessageDetailsTitle(MessageObject message) {
+        return ExtendedSettings.showIds.get() && message != null && message.getId() > 0 ? getString(R.string.SonetaMessageDetails) : null;
+    }
+
+    @Override
+    public void showMessageDetails(BaseFragment fragment, MessageObject message) {
+        PeerIds.showDetails(fragment, message);
+    }
+
+    @Override
     public boolean hidesMessage(MessageObject message) {
         return MessageFilters.hides(message) || BlockedMessages.hides(message);
     }

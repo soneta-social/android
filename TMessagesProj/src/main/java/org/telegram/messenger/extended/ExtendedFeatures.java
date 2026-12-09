@@ -159,6 +159,31 @@ public interface ExtendedFeatures {
         return false;
     }
 
+    /** The peer's ID as the profile shows it, or null to leave the row out. */
+    @Nullable
+    default CharSequence getPeerIdText(int account, long peerId) {
+        return null;
+    }
+
+    /** The label under the peer's ID in the profile. */
+    default CharSequence getPeerIdTitle() {
+        return null;
+    }
+
+    /** Copies the peer's ID. */
+    default void copyPeerId(BaseFragment fragment, long peerId) {
+    }
+
+    /** The message menu's title for the message's details, such as its IDs, or null to leave it out. */
+    @Nullable
+    default CharSequence getMessageDetailsTitle(MessageObject message) {
+        return null;
+    }
+
+    /** Shows the message's details. */
+    default void showMessageDetails(BaseFragment fragment, MessageObject message) {
+    }
+
     /** Whether the message has earlier versions to show. */
     default boolean hasEditHistory(MessageObject message) {
         return false;
