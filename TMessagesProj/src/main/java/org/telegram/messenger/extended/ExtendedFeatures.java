@@ -8,6 +8,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.ItemOptions;
 
 /**
  * Features that only the standalone APK ships (ghost mode, keeping deleted messages and the like).
@@ -47,6 +48,10 @@ public interface ExtendedFeatures {
     @Nullable
     default BaseFragment createSettingsFragment() {
         return null;
+    }
+
+    /** Adds entries, such as a ghost mode switch, to the chat list's main menu. */
+    default void addMainMenuItems(BaseFragment fragment, ItemOptions options) {
     }
 
     /** Whether to mark messages read on the server, and voice and video messages listened to. */

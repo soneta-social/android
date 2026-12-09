@@ -4,6 +4,8 @@
     <string name="SonetaExtendedInfo">Ghost mode, message history, filters</string>
     <string name="SonetaGhostMode">Ghost mode</string>
     <string name="SonetaGhostModeEnable">Ghost mode</string>
+    <string name="SonetaGhostModeOn">Ghost mode is on</string>
+    <string name="SonetaGhostModeOff">Ghost mode is off</string>
     <string name="SonetaGhostModeInfo">Read chats and view stories without others knowing. Messages and stories are marked read on this device only.</string>
     <string name="SonetaGhostExceptions">Chats without ghost mode</string>
     <string name="SonetaGhostExceptionsInfo">Read receipts, typing and sending work as usual in these chats. Tap a chat to turn ghost mode back on there.</string>
