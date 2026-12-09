@@ -1,0 +1,31 @@
+// The extended features of the standalone APK (see ExtendedFeatures in TMessagesProj).
+// Only TMessagesProj_AppStandalone may depend on this module: the Google Play build must not
+// contain its code, and CI checks that TMessagesProj_App does not pull it in.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'app.soneta.extended'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 23
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':TMessagesProj')
+}

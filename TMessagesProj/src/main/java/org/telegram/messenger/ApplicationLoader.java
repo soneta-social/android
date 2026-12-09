@@ -36,6 +36,7 @@ import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.common.GooglePlayServicesUtil;
 
 import org.json.JSONObject;
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.messenger.utils.Choreographer60FpsContent;
 import org.telegram.messenger.voip.VideoCapturerDevice;
 import org.telegram.tgnet.ConnectionsManager;
@@ -75,6 +76,7 @@ public class ApplicationLoader extends Application {
     public static volatile long mainInterfacePausedStageQueueTime;
 
     private static PushListenerController.IPushListenerServiceProvider pushProvider;
+    private static ExtendedFeatures extendedFeatures;
     private static IMapsProvider mapsProvider;
     private static ILocationServiceProvider locationServiceProvider;
 
@@ -115,6 +117,18 @@ public class ApplicationLoader extends Application {
 
     protected PushListenerController.IPushListenerServiceProvider onCreatePushProvider() {
         return PushListenerController.GooglePushListenerServiceProvider.INSTANCE;
+    }
+
+    public static ExtendedFeatures getExtendedFeatures() {
+        if (extendedFeatures == null) {
+            extendedFeatures = applicationLoaderInstance.onCreateExtendedFeatures();
+        }
+        return extendedFeatures;
+    }
+
+    // Overridden only by the standalone APK; the Google Play build keeps stock behaviour.
+    protected ExtendedFeatures onCreateExtendedFeatures() {
+        return ExtendedFeatures.NONE;
     }
 
     public static String getApplicationId() {

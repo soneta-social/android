@@ -14,6 +14,8 @@ import android.view.ViewGroup;
 import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
+import org.telegram.messenger.extended.ExtendedFeatures;
+import org.telegram.messenger.extended.ExtendedFeaturesImpl;
 import org.telegram.messenger.web.BuildConfig;
 import org.telegram.messenger.web.R;
 import org.telegram.tgnet.ConnectionsManager;
@@ -42,6 +44,11 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     protected boolean isStandalone() {
         return true;
+    }
+
+    @Override
+    protected ExtendedFeatures onCreateExtendedFeatures() {
+        return new ExtendedFeaturesImpl();
     }
 
     @Override

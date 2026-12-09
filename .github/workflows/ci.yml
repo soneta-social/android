@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # The Google Play builds must not contain the standalone APK's extended features.
+  store-builds-are-clean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the submodules Gradle configures
+        run: git submodule update --init --depth 1 TMessagesProj_Modules/media TMessagesProj_Modules/jlatexmath
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fail if a store build depends on the extended module
+        run: |
+          for module in TMessagesProj_App TMessagesProj_AppHuawei; do
+            ./gradlew -q ":$module:dependencies" --configuration afatReleaseRuntimeClasspath > "deps-$module.txt"
+            if ! grep -q "project ':TMessagesProj'" "deps-$module.txt"; then
+              echo "::error::No afatReleaseRuntimeClasspath dependency tree for $module; update this check."
+              exit 1
+            fi
+            if grep -q "TMessagesProj_Modules:extended" "deps-$module.txt"; then
+              echo "::error::$module depends on :TMessagesProj_Modules:extended; only TMessagesProj_AppStandalone may."
+              exit 1
+            fi
+          done
+
+  # Compiles the Java and Kotlin of each build; the native libraries are left to the release builds.
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: play
+            module: TMessagesProj_App
+          - name: standalone
+            module: TMessagesProj_AppStandalone
+    name: compile (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the submodules Gradle configures
+        run: git submodule update --init --depth 1 TMessagesProj_Modules/media TMessagesProj_Modules/jlatexmath
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile
+        run: ./gradlew ":${{ matrix.module }}:compileAfatDebugJavaWithJavac"

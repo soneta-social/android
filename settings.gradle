@@ -13,6 +13,8 @@ include ':TMessagesProj_AppHuawei'
 include ':TMessagesProj_AppHockeyApp'
 include ':TMessagesProj_AppStandalone'
 include ':TMessagesProj_AppTests'
+// The standalone APK's extended features; only TMessagesProj_AppStandalone depends on it.
+include ':TMessagesProj_Modules:extended'
 // Third-party modules, kept in TMessagesProj_Modules (media3 is an included build there, below).
 include ':TMessagesProj_Modules:webrtc'
 include ':TMessagesProj_Modules:jlatexmath'
