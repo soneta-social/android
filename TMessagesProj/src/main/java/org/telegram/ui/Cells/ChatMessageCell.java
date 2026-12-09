@@ -1776,6 +1776,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private final boolean ALPHA_PROPERTY_WORKAROUND = Build.VERSION.SDK_INT == 28;
     private float alphaInternal = 1f;
+    /** Soneta: the standalone APK's own alpha for the message, such as for a deleted one; on top of the view's. */
+    private float extendedAlpha = 1f;
 
     public final ChatMessageTransitionParams transitionParams = new ChatMessageTransitionParams(this);
     boolean edited;
@@ -15765,6 +15767,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         timeString = timeString(currentMessageObject, messageObject, edited, currentMessagesGroup != null ? currentMessagesGroup.getMaxEditDate() : messageObject.messageOwner.edit_date);
         // Soneta: the standalone APK marks the messages it kept after their deletion.
         final String extendedMark = ExtendedFeatures.get().getMessageMark(currentMessageObject);
+        final float newExtendedAlpha = ExtendedFeatures.get().getMessageAlpha(currentMessageObject);
+        if (newExtendedAlpha != extendedAlpha) {
+            extendedAlpha = newExtendedAlpha;
+            invalidate();
+        }
         if (extendedMark != null) {
             timeString = extendedMark + " " + timeString;
         }
@@ -17639,7 +17646,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
         }
 
-        if (alphaInternal != 1.0f) {
+        // Soneta: the extended alpha goes into the same layer; getAlpha() includes it for what the chat list draws.
+        final float layerAlpha = (ALPHA_PROPERTY_WORKAROUND ? alphaInternal : 1f) * extendedAlpha;
+        if (layerAlpha != 1.0f) {
             int top = 0;
             int left = 0;
             int bottom = getMeasuredHeight();
@@ -17666,7 +17675,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 bottom = (int) (parentHeight - getY());
             }
             rect.set(left, top, right, bottom);
-            canvas.saveLayerAlpha(rect, (int) (255 * alphaInternal), Canvas.ALL_SAVE_FLAG);
+            canvas.saveLayerAlpha(rect, (int) (255 * layerAlpha), Canvas.ALL_SAVE_FLAG);
         }
         boolean clipContent = false;
         if (transitionParams.animateBackgroundBoundsInner && currentBackgroundDrawable != null && (!isRoundVideo || isCompactLayout()) && (currentMessageObject == null || !currentMessageObject.sendPreview)) {
@@ -18180,6 +18189,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             float alphaInternal = this.alphaInternal;
             if (fromParent) {
                 alphaInternal *= getAlpha();
+            } else {
+                // Soneta: the bubble is drawn before onDraw's alpha layer.
+                alphaInternal *= extendedAlpha;
             }
             if (hasSelectionOverlay()) {
 //                if ((isPressed() && isCheckPressed || !isCheckPressed && isPressed) && !textIsSelectionMode()) {
@@ -24074,9 +24086,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     @Override
     public float getAlpha() {
         if (ALPHA_PROPERTY_WORKAROUND) {
-            return alphaInternal;
+            return alphaInternal * extendedAlpha;
         }
-        return super.getAlpha();
+        return super.getAlpha() * extendedAlpha;
     }
 
     @Override
