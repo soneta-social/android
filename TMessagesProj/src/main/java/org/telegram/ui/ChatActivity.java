@@ -24035,6 +24035,16 @@ public class ChatActivity extends BaseFragment implements
                 if (getParentActivity() == null || closeChatDialog != null) {
                     return;
                 }
+                // Soneta: the standalone APK keeps chats the user was removed from: their history stays readable.
+                if ((reason == 0 || reason == 2) && ExtendedFeatures.get().keepsRemovedChat(currentAccount, currentChat)) {
+                    loading = false;
+                    showProgressView(false);
+                    if (chatAdapter != null) {
+                        chatAdapter.notifyDataSetChanged(false);
+                    }
+                    ExtendedFeatures.get().showRemovedChatNotice(this);
+                    return;
+                }
                 AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), themeDelegate);
                 builder.setTitle(LocaleController.getString(R.string.AppName));
                 Map<String, Integer> colorsReplacement = new HashMap<>();

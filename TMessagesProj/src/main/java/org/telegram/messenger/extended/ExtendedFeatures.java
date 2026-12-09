@@ -99,6 +99,18 @@ public interface ExtendedFeatures {
     default void onMessageEdited(int account, TLRPC.Message message) {
     }
 
+    /**
+     * Whether to keep the chat and its history on this device although the user was removed from
+     * it (kicked, banned or the chat became inaccessible). Chats the user left are not kept.
+     */
+    default boolean keepsRemovedChat(int account, @Nullable TLRPC.Chat chat) {
+        return false;
+    }
+
+    /** Tells the user, in a chat kept after their removal, that only its saved history is shown. */
+    default void showRemovedChatNotice(BaseFragment fragment) {
+    }
+
     /** The mark to show before the message's time, such as "deleted", or null. */
     @Nullable
     default String getMessageMark(MessageObject message) {

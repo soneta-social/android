@@ -28,6 +28,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_FILTERS = 9;
     private static final int ID_DELETED_MARK = 10;
     private static final int ID_EDITED_MARK = 11;
+    private static final int ID_KEEP_REMOVED_CHATS = 12;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -75,6 +76,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asHeader(getString(R.string.SonetaMessageHistory)));
         items.add(UItem.asCheck(ID_KEEP_DELETED, getString(R.string.SonetaKeepDeleted)).setChecked(ExtendedSettings.keepDeletedMessages.get()));
         items.add(UItem.asCheck(ID_KEEP_EDITS, getString(R.string.SonetaKeepEdits)).setChecked(ExtendedSettings.keepEditHistory.get()));
+        items.add(UItem.asCheck(ID_KEEP_REMOVED_CHATS, getString(R.string.SonetaKeepRemovedChats)).setChecked(ExtendedSettings.keepRemovedChats.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaMessageHistoryInfo)));
 
         items.add(UItem.asHeader(getString(R.string.SonetaMarks)));
@@ -127,6 +129,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                 break;
             case ID_KEEP_EDITS:
                 ExtendedSettings.keepEditHistory.toggle();
+                break;
+            case ID_KEEP_REMOVED_CHATS:
+                ExtendedSettings.keepRemovedChats.toggle();
                 break;
             case ID_FILTERS_ENABLED:
                 ExtendedSettings.filtersEnabled.toggle();

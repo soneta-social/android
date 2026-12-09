@@ -38,6 +38,7 @@ import org.telegram.SQLite.SQLiteException;
 import org.telegram.SQLite.SQLitePreparedStatement;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.messenger.utils.EphemeralMessagesHelper;
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
@@ -5394,7 +5395,8 @@ public class MessagesStorage extends BaseController {
                 while (cursor.next()) {
                     long did = cursor.longValue(0);
                     int pinnedNum = cursor.intValue(1);
-                    if (!DialogObject.isEncryptedDialog(did)) {
+                    // Soneta: the standalone APK keeps the chats the user was removed from, which the server no longer lists.
+                    if (!DialogObject.isEncryptedDialog(did) && !(DialogObject.isChatDialog(did) && ExtendedFeatures.get().keepsRemovedChat(currentAccount, getMessagesController().getChat(-did)))) {
                         dids.add(did);
                         if (pinnedNum > 0) {
                             maxPinnedNum = Math.max(pinnedNum, maxPinnedNum);
