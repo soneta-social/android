@@ -34,6 +34,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_GHOST_EXCEPTIONS = 15;
     private static final int ID_HIDE_BLOCKED = 16;
     private static final int ID_SHOW_IDS = 17;
+    private static final int ID_DELETED_MESSAGES = 18;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -86,6 +87,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_KEEP_DELETED, getString(R.string.SonetaKeepDeleted)).setChecked(ExtendedSettings.keepDeletedMessages.get()));
         items.add(UItem.asCheck(ID_KEEP_EDITS, getString(R.string.SonetaKeepEdits)).setChecked(ExtendedSettings.keepEditHistory.get()));
         items.add(UItem.asCheck(ID_KEEP_REMOVED_CHATS, getString(R.string.SonetaKeepRemovedChats)).setChecked(ExtendedSettings.keepRemovedChats.get()));
+        items.add(UItem.asButton(ID_DELETED_MESSAGES, getString(R.string.SonetaDeletedMessages)));
         items.add(UItem.asShadow(getString(R.string.SonetaMessageHistoryInfo)));
 
         items.add(UItem.asHeader(getString(R.string.SonetaMarks)));
@@ -167,6 +169,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                 if (ExtendedSettings.ghostMode.get()) {
                     presentFragment(new GhostExceptionsActivity());
                 }
+                return;
+            case ID_DELETED_MESSAGES:
+                presentFragment(new DeletedMessagesActivity());
                 return;
             case ID_FILTERS:
                 if (ExtendedSettings.filtersEnabled.get()) {

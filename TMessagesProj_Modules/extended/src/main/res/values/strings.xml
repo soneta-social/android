@@ -27,6 +27,10 @@
     <string name="SonetaKeepDeleted">Keep deleted messages</string>
     <string name="SonetaKeepEdits">Keep edit history</string>
     <string name="SonetaMessageHistoryInfo">Deleted messages stay in the chat, marked deleted. Long-press an edited message to see its earlier versions. Only messages this device has loaded are kept, and not those that disappear on a timer. Chats you were removed from stay in the list with the history this device has; chats you leave yourself are deleted as usual.</string>
+    <string name="SonetaDeletedMessages">Deleted messages</string>
+    <string name="SonetaDeletedMessagesEmpty">No deleted messages kept yet.</string>
+    <string name="SonetaDeletedMessagesNotFound">No deleted messages with this text.</string>
+    <string name="SonetaDeletedMessagesLimit">Only the 500 deleted last are shown. Search to find older ones.</string>
     <string name="SonetaDeletedMark">deleted</string>
     <string name="SonetaEditHistory">Edit history</string>
     <string name="SonetaEditHistoryCurrent">Now</string>

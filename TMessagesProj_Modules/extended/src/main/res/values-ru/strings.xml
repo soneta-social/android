@@ -27,6 +27,10 @@
     <string name="SonetaKeepDeleted">Сохранять удалённые сообщения</string>
     <string name="SonetaKeepEdits">Сохранять историю изменений</string>
     <string name="SonetaMessageHistoryInfo">Удалённые сообщения остаются в чате с пометкой «удалено». Чтобы увидеть прошлые версии изменённого сообщения, нажмите на него и удерживайте. Сохраняются только сообщения, уже загруженные на это устройство, и не сохраняются исчезающие по таймеру. Чаты, из которых вас удалили, остаются в списке с историей, сохранённой на устройстве; чаты, из которых вы вышли сами, удаляются как обычно.</string>
+    <string name="SonetaDeletedMessages">Удалённые сообщения</string>
+    <string name="SonetaDeletedMessagesEmpty">Удалённых сообщений пока нет.</string>
+    <string name="SonetaDeletedMessagesNotFound">Нет удалённых сообщений с таким текстом.</string>
+    <string name="SonetaDeletedMessagesLimit">Показаны 500 последних удалённых. Более старые можно найти поиском.</string>
     <string name="SonetaDeletedMark">удалено</string>
     <string name="SonetaEditHistory">История изменений</string>
     <string name="SonetaEditHistoryCurrent">Сейчас</string>

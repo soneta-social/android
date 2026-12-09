@@ -250,6 +250,44 @@ final class MessageHistory {
         return versions;
     }
 
+    /**
+     * The account's kept deleted messages, those deleted last first, whose text contains the query
+     * if there is one. Reads the database: not on the UI thread.
+     */
+    ArrayList<TLRPC.Message> getDeleted(int account, String query, int limit) {
+        final ArrayList<TLRPC.Message> messages = new ArrayList<>();
+        final String lowerQuery = TextUtils.isEmpty(query) ? null : query.toLowerCase(Locale.ROOT);
+        final long selfId = UserConfig.getInstance(account).getClientUserId();
+        try (Cursor cursor = database.getReadableDatabase().rawQuery(
+                "SELECT dialog_id, data FROM deleted WHERE account = ? ORDER BY deleted_date DESC, rowid DESC",
+                new String[]{String.valueOf(account)})) {
+            while (cursor.moveToNext() && messages.size() < limit) {
+                final byte[] bytes = cursor.getBlob(1);
+                if (bytes == null) {
+                    continue;
+                }
+                final SerializedData data = new SerializedData(bytes);
+                final TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                data.cleanup();
+                if (message == null) {
+                    continue;
+                }
+                if (lowerQuery != null && (message.message == null || !message.message.toLowerCase(Locale.ROOT).contains(lowerQuery))) {
+                    continue;
+                }
+                message.dialog_id = cursor.getLong(0);
+                if (message.out && message.from_id == null) {
+                    message.from_id = new TLRPC.TL_peerUser();
+                    message.from_id.user_id = selfId;
+                }
+                messages.add(message);
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+        }
+        return messages;
+    }
+
     private static byte[] serialize(TLRPC.Message message) {
         final SerializedData data = new SerializedData(message.getObjectSize());
         message.serializeToStream(data);
