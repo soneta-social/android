@@ -6,6 +6,7 @@ import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ItemOptions;
 
 import java.util.ArrayList;
 
@@ -40,6 +41,15 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     @Override
     public BaseFragment createSettingsFragment() {
         return new ExtendedSettingsActivity();
+    }
+
+    @Override
+    public void addMainMenuItems(BaseFragment fragment, ItemOptions options) {
+        options.addChecked(ExtendedSettings.ghostMode.get(), org.telegram.messenger.R.drawable.msg_stories_stealth, getString(R.string.SonetaGhostMode), () -> {
+            final boolean enabled = ExtendedSettings.ghostMode.toggle();
+            BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip,
+                getString(enabled ? R.string.SonetaGhostModeOn : R.string.SonetaGhostModeOff)).show();
+        }, () -> fragment.presentFragment(new ExtendedSettingsActivity()));
     }
 
     @Override
