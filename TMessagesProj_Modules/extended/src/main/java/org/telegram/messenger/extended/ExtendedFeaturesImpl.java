@@ -113,6 +113,17 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     }
 
     @Override
+    public boolean keepsRemovedChat(int account, TLRPC.Chat chat) {
+        return ExtendedSettings.keepRemovedChats.get() && chat != null && !chat.deactivated && chat.migrated_to == null
+            && (chat instanceof TLRPC.TL_channelForbidden || chat instanceof TLRPC.TL_chatForbidden || chat.kicked);
+    }
+
+    @Override
+    public void showRemovedChatNotice(BaseFragment fragment) {
+        BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, getString(R.string.SonetaRemovedChatNotice)).show();
+    }
+
+    @Override
     public String getEditedMark() {
         final String mark = ExtendedSettings.editedMark.get();
         return mark.isEmpty() ? null : mark;
