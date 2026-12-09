@@ -105,6 +105,17 @@ public interface ExtendedFeatures {
         return null;
     }
 
+    /** The word before an edited message's time, in place of "edited", or null for the stock one. */
+    @Nullable
+    default String getEditedMark() {
+        return null;
+    }
+
+    /** Whether to leave the message out of the chat, as the user's message filters ask. */
+    default boolean hidesMessage(MessageObject message) {
+        return false;
+    }
+
     /** Whether the message has earlier versions to show. */
     default boolean hasEditHistory(MessageObject message) {
         return false;
