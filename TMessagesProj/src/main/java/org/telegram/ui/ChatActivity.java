@@ -1734,6 +1734,7 @@ public class ChatActivity extends BaseFragment implements
 
     private final static int chat_menu_topic_create = 73;
     private final static int chat_menu_topics_panel = 75;
+    private final static int mark_read_on_server = 76;
 
     private final static int id_chat_compose_panel = 1000;
 
@@ -3929,6 +3930,8 @@ public class ChatActivity extends BaseFragment implements
                             BulletinFactory.of(ChatActivity.this).createDownloadBulletin(isMusic ? BulletinFactory.FileType.AUDIOS : BulletinFactory.FileType.UNKNOWNS, count, themeDelegate).show();
                         }
                     });
+                } else if (id == mark_read_on_server) {
+                    ExtendedFeatures.get().markReadOnServer(ChatActivity.this, dialog_id);
                 } else if (id == chat_enc_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4506,6 +4509,10 @@ public class ChatActivity extends BaseFragment implements
             }
             if (currentUser != null && currentUser.self && getDialogId() != UserObject.VERIFY) {
                 headerItem.lazilyAddSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
+            }
+            // Soneta: in ghost mode the standalone APK reads a chat on the server only when asked.
+            if (!isTopic && chatMode == MODE_DEFAULT && ExtendedFeatures.get().hidesReadReceipts(currentAccount)) {
+                headerItem.lazilyAddSubItem(mark_read_on_server, R.drawable.msg_markread, ExtendedFeatures.get().getMarkReadOnServerTitle());
             }
             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,

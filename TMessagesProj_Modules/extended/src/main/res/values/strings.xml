@@ -18,4 +18,6 @@
     <string name="SonetaDeletedMark">deleted</string>
     <string name="SonetaEditHistory">Edit history</string>
     <string name="SonetaEditHistoryCurrent">Now</string>
+    <string name="SonetaMarkReadOnServer">Read on server</string>
+    <string name="SonetaMarkedReadOnServer">The chat is read for others too.</string>
 </resources>

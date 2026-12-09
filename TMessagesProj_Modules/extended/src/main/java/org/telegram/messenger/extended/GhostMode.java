@@ -1,10 +1,14 @@
 package org.telegram.messenger.extended;
 
+import android.os.SystemClock;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.tl.TL_account;
+
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Ghost mode: the user reads messages and stories, types and stays online without the server
@@ -12,11 +16,29 @@ import org.telegram.tgnet.tl.TL_account;
  */
 final class GhostMode {
 
+    // How long a read the user asked for waits for its receipt; Telegram sends it at once.
+    private static final long ALLOWED_READ_TIMEOUT_MS = 10_000;
+    // Dialogs whose next read receipt goes through, keyed by account and dialog, with when it
+    // stops: an allowance Telegram does not use must not let a later, hidden read through.
+    private static final ConcurrentHashMap<String, Long> allowedReads = new ConcurrentHashMap<>();
+
     private GhostMode() {
     }
 
     static boolean hidesReadReceipts() {
         return ExtendedSettings.ghostMode.get() && ExtendedSettings.ghostHideReadReceipts.get();
+    }
+
+    static void allowReadOnce(int account, long dialogId) {
+        if (hidesReadReceipts()) {
+            allowedReads.put(account + ":" + dialogId, SystemClock.elapsedRealtime() + ALLOWED_READ_TIMEOUT_MS);
+        }
+    }
+
+    /** Whether the dialog's read receipt goes to the server; uses up a read the user asked for. */
+    static boolean sendsReadReceipt(int account, long dialogId) {
+        final Long until = allowedReads.remove(account + ":" + dialogId);
+        return until != null && until > SystemClock.elapsedRealtime() || !hidesReadReceipts();
     }
 
     static boolean hidesStoryViews() {
