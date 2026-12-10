@@ -121,12 +121,13 @@ android {
         }
     }
 
-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+    // Soneta: its own version; see the root build.gradle.
+    defaultConfig.versionCode = rootProject.ext.sonetaVersionCode
 
     defaultConfig {
         minSdk 23
         targetSdk 36
-        versionName APP_VERSION_NAME
+        versionName rootProject.ext.sonetaVersionName
         ndkVersion "27.2.12479018"
 
         multiDexEnabled true

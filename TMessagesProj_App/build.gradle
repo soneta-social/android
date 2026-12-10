@@ -52,11 +52,13 @@ android {
             keyPassword RELEASE_KEY_PASSWORD
         }
 
+        // Soneta: the Google Play upload key; see sonetaSigning in the root build.gradle.
         release {
-            storeFile file("../TMessagesProj/config/release.keystore")
-            storePassword RELEASE_STORE_PASSWORD
-            keyAlias RELEASE_KEY_ALIAS
-            keyPassword RELEASE_KEY_PASSWORD
+            def key = rootProject.ext.sonetaSigning('PLAY')
+            storeFile key.storeFile
+            storePassword key.storePassword
+            keyAlias key.keyAlias
+            keyPassword key.keyPassword
         }
     }
 
@@ -141,12 +143,13 @@ android {
         }
     }
 
-    defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
+    // Soneta: its own version; see the root build.gradle.
+    defaultConfig.versionCode = rootProject.ext.sonetaVersionCode
 
     defaultConfig {
         minSdk 23
         targetSdk 36
-        versionName APP_VERSION_NAME
+        versionName rootProject.ext.sonetaVersionName
         ndkVersion "27.2.12479018"
 
         multiDexEnabled true

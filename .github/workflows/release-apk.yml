@@ -1,0 +1,114 @@
+# Releases the standalone APK, with the extended features, on GitHub.
+#
+# Push a tag apk-vMAJOR.MINOR.PATCH that matches SONETA_VERSION_NAME in gradle.properties: the
+# workflow builds the APK, signs it with the APK key and publishes it as a GitHub release. Run by
+# hand, or for a pull request that changes the release workflows, it only builds, and keeps the
+# APK as an artifact. See RELEASING.md.
+name: Release APK
+
+on:
+  push:
+    tags: ['apk-v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release-apk.yml
+      - .github/actions/release-setup/**
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/apk-v') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^SONETA_VERSION_NAME=//p' gradle.properties)
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          if [ "$RELEASE" = true ] && [ "${GITHUB_REF_NAME#apk-v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match SONETA_VERSION_NAME=$version in gradle.properties."
+            exit 1
+          fi
+
+      # A release must be signed with Soneta's key and talk to Telegram with the APK's api_id.
+      - name: Set up the signing key and API credentials
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SONETA_APK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SONETA_APK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SONETA_APK_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SONETA_APK_KEY_PASSWORD }}
+          API_ID: ${{ secrets.TELEGRAM_API_ID_APK }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH_APK }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/apk.keystore"
+            {
+              echo "SONETA_APK_KEYSTORE=$RUNNER_TEMP/apk.keystore"
+              echo "SONETA_APK_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SONETA_APK_KEY_ALIAS=$KEY_ALIAS"
+              echo "SONETA_APK_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::The SONETA_APK_KEYSTORE_* secrets are not set; a release is never signed with the test key."
+            exit 1
+          else
+            echo "::warning::No APK key: this build is signed with the test key from the repository."
+          fi
+          if [ -n "$API_ID" ] && [ -n "$API_HASH" ]; then
+            echo "TELEGRAM_API_ID=$API_ID" >> "$GITHUB_ENV"
+            echo "TELEGRAM_API_HASH=$API_HASH" >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::The TELEGRAM_API_ID_APK and TELEGRAM_API_HASH_APK secrets are not set."
+            exit 1
+          else
+            echo "::warning::No API credentials: this build cannot log in."
+          fi
+
+      - uses: ./.github/actions/release-setup
+
+      - name: Build the APK
+        run: ./gradlew :TMessagesProj_AppStandalone:assembleAfatStandalone
+
+      - name: Collect the APK
+        id: apk
+        run: |
+          apk=$(find TMessagesProj_AppStandalone/build/outputs/apk/afat/standalone -name '*.apk' | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "::error::The build produced no APK."
+            exit 1
+          fi
+          name="Soneta-${{ steps.version.outputs.name }}.apk"
+          mkdir -p dist
+          cp "$apk" "dist/$name"
+          (cd dist && sha256sum "$name" > "$name.sha256")
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soneta-apk-${{ steps.version.outputs.name }}
+          path: |
+            dist/
+            TMessagesProj_AppStandalone/build/outputs/mapping/afatStandalone/mapping.txt
+          if-no-files-found: error
+
+      - name: Publish the GitHub release
+        if: env.RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            --title "Soneta ${{ steps.version.outputs.name }}" \
+            --generate-notes \
+            --verify-tag \
+            "dist/${{ steps.apk.outputs.name }}" "dist/${{ steps.apk.outputs.name }}.sha256"
