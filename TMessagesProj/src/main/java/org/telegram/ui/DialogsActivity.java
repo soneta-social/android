@@ -12705,7 +12705,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         boolean onlySelfStories = !isArchive() && getStoriesController().hasOnlySelfStories();
         boolean newVisibility;
-        if (communityId != 0) {
+        // Soneta: the standalone APK can hide the stories over the chat list.
+        final boolean hidesStories = ExtendedFeatures.get().hidesStories();
+        if (hidesStories) {
+            onlySelfStories = false;
+        }
+        if (communityId != 0 || hidesStories) {
             newVisibility = false;
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
