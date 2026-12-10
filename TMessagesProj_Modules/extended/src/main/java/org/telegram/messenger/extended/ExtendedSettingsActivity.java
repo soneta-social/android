@@ -35,6 +35,7 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_HIDE_BLOCKED = 16;
     private static final int ID_SHOW_IDS = 17;
     private static final int ID_DELETED_MESSAGES = 18;
+    private static final int ID_STREAMER_MODE = 19;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -67,6 +68,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        items.add(UItem.asCheck(ID_STREAMER_MODE, getString(R.string.SonetaStreamerMode)).setChecked(ExtendedSettings.streamerMode.get()));
+        items.add(UItem.asShadow(getString(R.string.SonetaStreamerModeInfo)));
+
         items.add(UItem.asHeader(getString(R.string.SonetaGhostMode)));
         items.add(UItem.asCheck(ID_GHOST_MODE, getString(R.string.SonetaGhostModeEnable)).setChecked(ExtendedSettings.ghostMode.get()));
         items.add(UItem.asButton(ID_GHOST_EXCEPTIONS, getString(R.string.SonetaGhostExceptions), String.valueOf(GhostMode.getExceptions(currentAccount).size())).setEnabled(ExtendedSettings.ghostMode.get()));
@@ -170,6 +174,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                     presentFragment(new GhostExceptionsActivity());
                 }
                 return;
+            case ID_STREAMER_MODE:
+                ExtendedSettings.streamerMode.toggle();
+                break;
             case ID_DELETED_MESSAGES:
                 presentFragment(new DeletedMessagesActivity());
                 return;

@@ -2,6 +2,9 @@
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
     <string name="SonetaExtendedInfo">Режим призрака, история сообщений, фильтры</string>
+    <string name="SonetaStreamerMode">Режим стримера</string>
+    <string name="SonetaStreamerModeInfo">Пока вы стримите или показываете экран, приложение выглядит как обычный Telegram. Скрыты пометки «удалено» и «изменено», затемнение удалённых, ID, пункты Soneta в меню и ваш номер телефона. Режим призрака и история сообщений продолжают работать. Выключить режим стримера можно здесь.</string>
+    <string name="SonetaStreamerModeOn">Режим стримера включён. Выключить его можно в Настройках → Soneta Extended.</string>
     <string name="SonetaGhostMode">Режим призрака</string>
     <string name="SonetaGhostModeEnable">Режим призрака</string>
     <string name="SonetaGhostModeOn">Режим призрака включён</string>

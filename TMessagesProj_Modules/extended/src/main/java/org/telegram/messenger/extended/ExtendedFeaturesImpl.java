@@ -45,11 +45,27 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public void addMainMenuItems(BaseFragment fragment, ItemOptions options) {
+        if (streamerMode()) {
+            return;
+        }
         options.addChecked(ExtendedSettings.ghostMode.get(), org.telegram.messenger.R.drawable.msg_stories_stealth, getString(R.string.SonetaGhostMode), () -> {
             final boolean enabled = ExtendedSettings.ghostMode.toggle();
             BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip,
                 getString(enabled ? R.string.SonetaGhostModeOn : R.string.SonetaGhostModeOff)).show();
         }, () -> fragment.presentFragment(new ExtendedSettingsActivity()));
+        options.add(org.telegram.messenger.R.drawable.msg_screencast, getString(R.string.SonetaStreamerMode), () -> {
+            ExtendedSettings.streamerMode.toggle();
+            BulletinFactory.of(fragment).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, getString(R.string.SonetaStreamerModeOn)).show();
+        });
+    }
+
+    @Override
+    public boolean hidesOwnPhone() {
+        return streamerMode();
+    }
+
+    private static boolean streamerMode() {
+        return ExtendedSettings.streamerMode.get();
     }
 
     @Override
@@ -59,7 +75,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public boolean hidesReadReceipts(int account) {
-        return GhostMode.hidesReadReceipts();
+        return GhostMode.hidesReadReceipts() && !streamerMode();
     }
 
     @Override
@@ -82,7 +98,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public CharSequence getGhostExceptionTitle(int account, long dialogId) {
-        if (!ExtendedSettings.ghostMode.get()) {
+        if (!ExtendedSettings.ghostMode.get() || streamerMode()) {
             return null;
         }
         return getString(GhostMode.isExcepted(account, dialogId) ? R.string.SonetaGhostExceptionRemove : R.string.SonetaGhostExceptionAdd);
@@ -138,6 +154,9 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public String getMessageMark(MessageObject message) {
+        if (streamerMode()) {
+            return null;
+        }
         if (message == null || !MessageHistory.getInstance().isDeleted(message)) {
             return null;
         }
@@ -157,18 +176,24 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public float getMessageAlpha(MessageObject message) {
+        if (streamerMode()) {
+            return 1f;
+        }
         return message != null && MessageHistory.getInstance().isDeleted(message) ? DELETED_MESSAGE_ALPHA : 1f;
     }
 
     @Override
     public String getEditedMark() {
+        if (streamerMode()) {
+            return null;
+        }
         final String mark = ExtendedSettings.editedMark.get();
         return mark.isEmpty() ? null : mark;
     }
 
     @Override
     public CharSequence getPeerIdText(int account, long peerId) {
-        return ExtendedSettings.showIds.get() && peerId != 0 ? PeerIds.format(account, peerId) : null;
+        return ExtendedSettings.showIds.get() && !streamerMode() && peerId != 0 ? PeerIds.format(account, peerId) : null;
     }
 
     @Override
@@ -183,7 +208,7 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public CharSequence getMessageDetailsTitle(MessageObject message) {
-        return ExtendedSettings.showIds.get() && message != null && message.getId() > 0 ? getString(R.string.SonetaMessageDetails) : null;
+        return ExtendedSettings.showIds.get() && !streamerMode() && message != null && message.getId() > 0 ? getString(R.string.SonetaMessageDetails) : null;
     }
 
     @Override
@@ -210,6 +235,9 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
 
     @Override
     public boolean hasEditHistory(MessageObject message) {
+        if (streamerMode()) {
+            return false;
+        }
         return message != null && MessageHistory.getInstance().hasEdits(message);
     }
 
