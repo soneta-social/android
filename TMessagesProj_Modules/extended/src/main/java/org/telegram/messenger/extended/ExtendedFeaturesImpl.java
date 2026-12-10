@@ -60,6 +60,21 @@ public class ExtendedFeaturesImpl implements ExtendedFeatures {
     }
 
     @Override
+    public boolean hidesStories() {
+        return ExtendedSettings.hideStories.get();
+    }
+
+    @Override
+    public boolean showsMessageSeconds() {
+        return ExtendedSettings.messageSeconds.get();
+    }
+
+    @Override
+    public boolean hidesPremiumPromos() {
+        return ExtendedSettings.hidePremium.get();
+    }
+
+    @Override
     public boolean hidesOwnPhone() {
         return streamerMode();
     }

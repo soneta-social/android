@@ -18,6 +18,9 @@ public final class ExtendedSettings {
     public static final Setting keepDeletedMessages = new Setting("keep_deleted_messages", true);
     public static final Setting keepEditHistory = new Setting("keep_edit_history", true);
     public static final Setting keepRemovedChats = new Setting("keep_removed_chats", true);
+    public static final Setting hideStories = new Setting("hide_stories", false);
+    public static final Setting messageSeconds = new Setting("message_seconds", false);
+    public static final Setting hidePremium = new Setting("hide_premium", false);
     public static final Setting streamerMode = new Setting("streamer_mode", false);
     public static final Setting showIds = new Setting("show_ids", true);
     public static final Setting hideBlocked = new Setting("hide_blocked", false);

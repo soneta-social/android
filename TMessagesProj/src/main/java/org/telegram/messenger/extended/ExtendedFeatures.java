@@ -54,6 +54,21 @@ public interface ExtendedFeatures {
     default void addMainMenuItems(BaseFragment fragment, ItemOptions options) {
     }
 
+    /** Whether to hide the stories over the chat list. */
+    default boolean hidesStories() {
+        return false;
+    }
+
+    /** Whether messages show their time with seconds. */
+    default boolean showsMessageSeconds() {
+        return false;
+    }
+
+    /** Whether to leave Telegram Premium, Business and gifts out of Settings. */
+    default boolean hidesPremiumPromos() {
+        return false;
+    }
+
     /** Whether to hide the user's own phone number on screen, as streamer mode does. */
     default boolean hidesOwnPhone() {
         return false;

@@ -36,6 +36,9 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_SHOW_IDS = 17;
     private static final int ID_DELETED_MESSAGES = 18;
     private static final int ID_STREAMER_MODE = 19;
+    private static final int ID_HIDE_STORIES = 20;
+    private static final int ID_MESSAGE_SECONDS = 21;
+    private static final int ID_HIDE_PREMIUM = 22;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -107,6 +110,10 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_HIDE_BLOCKED, getString(R.string.SonetaHideBlocked)).setChecked(ExtendedSettings.hideBlocked.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaHideBlockedInfo)));
 
+        items.add(UItem.asHeader(getString(R.string.SonetaAppearance)));
+        items.add(UItem.asCheck(ID_HIDE_STORIES, getString(R.string.SonetaHideStories)).setChecked(ExtendedSettings.hideStories.get()));
+        items.add(UItem.asCheck(ID_MESSAGE_SECONDS, getString(R.string.SonetaMessageSeconds)).setChecked(ExtendedSettings.messageSeconds.get()));
+        items.add(UItem.asCheck(ID_HIDE_PREMIUM, getString(R.string.SonetaHidePremium)).setChecked(ExtendedSettings.hidePremium.get()));
         items.add(UItem.asCheck(ID_SHOW_IDS, getString(R.string.SonetaShowIds)).setChecked(ExtendedSettings.showIds.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaShowIdsInfo)));
     }
@@ -174,6 +181,15 @@ public class ExtendedSettingsActivity extends UniversalFragment {
                     presentFragment(new GhostExceptionsActivity());
                 }
                 return;
+            case ID_HIDE_STORIES:
+                ExtendedSettings.hideStories.toggle();
+                break;
+            case ID_MESSAGE_SECONDS:
+                ExtendedSettings.messageSeconds.toggle();
+                break;
+            case ID_HIDE_PREMIUM:
+                ExtendedSettings.hidePremium.toggle();
+                break;
             case ID_STREAMER_MODE:
                 ExtendedSettings.streamerMode.toggle();
                 break;
