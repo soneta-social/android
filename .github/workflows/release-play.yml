@@ -1,0 +1,128 @@
+# Builds the Google Play bundle, without the extended features.
+#
+# Push a tag play-vMAJOR.MINOR.PATCH that matches SONETA_VERSION_NAME in gradle.properties: the
+# workflow builds the AAB, signs it with the upload key, keeps it as an artifact and, when the
+# PLAY_SERVICE_ACCOUNT_JSON secret is set, uploads it to the internal testing track as a draft to
+# roll out in Play Console. Run by hand, or for a pull request that changes the release
+# workflows, it only builds. See RELEASING.md.
+name: Release Google Play
+
+on:
+  push:
+    tags: ['play-v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release-play.yml
+      - .github/actions/release-setup/**
+
+concurrency:
+  group: release-play-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      RELEASE: ${{ startsWith(github.ref, 'refs/tags/play-v') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(sed -n 's/^SONETA_VERSION_NAME=//p' gradle.properties)
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          if [ "$RELEASE" = true ] && [ "${GITHUB_REF_NAME#play-v}" != "$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match SONETA_VERSION_NAME=$version in gradle.properties."
+            exit 1
+          fi
+
+      # A release must be signed with Soneta's upload key and talk to Telegram with the store's api_id.
+      - name: Set up the upload key and API credentials
+        env:
+          KEYSTORE_BASE64: ${{ secrets.SONETA_PLAY_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SONETA_PLAY_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SONETA_PLAY_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SONETA_PLAY_KEY_PASSWORD }}
+          API_ID: ${{ secrets.TELEGRAM_API_ID_PLAY }}
+          API_HASH: ${{ secrets.TELEGRAM_API_HASH_PLAY }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/play.keystore"
+            {
+              echo "SONETA_PLAY_KEYSTORE=$RUNNER_TEMP/play.keystore"
+              echo "SONETA_PLAY_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+              echo "SONETA_PLAY_KEY_ALIAS=$KEY_ALIAS"
+              echo "SONETA_PLAY_KEY_PASSWORD=$KEY_PASSWORD"
+            } >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::The SONETA_PLAY_KEYSTORE_* secrets are not set; a release is never signed with the test key."
+            exit 1
+          else
+            echo "::warning::No upload key: this build is signed with the test key from the repository."
+          fi
+          if [ -n "$API_ID" ] && [ -n "$API_HASH" ]; then
+            echo "TELEGRAM_API_ID=$API_ID" >> "$GITHUB_ENV"
+            echo "TELEGRAM_API_HASH=$API_HASH" >> "$GITHUB_ENV"
+          elif [ "$RELEASE" = true ]; then
+            echo "::error::The TELEGRAM_API_ID_PLAY and TELEGRAM_API_HASH_PLAY secrets are not set."
+            exit 1
+          else
+            echo "::warning::No API credentials: this build cannot log in."
+          fi
+
+      - uses: ./.github/actions/release-setup
+
+      - name: Build the bundle
+        run: ./gradlew :TMessagesProj_App:bundleBundleAfatRelease
+
+      - name: Collect the bundle
+        id: aab
+        run: |
+          aab=$(find TMessagesProj_App/build/outputs/bundle/bundleAfatRelease -name '*.aab' | head -n 1)
+          if [ -z "$aab" ]; then
+            echo "::error::The build produced no AAB."
+            exit 1
+          fi
+          name="Soneta-${{ steps.version.outputs.name }}.aab"
+          mkdir -p dist
+          cp "$aab" "dist/$name"
+          echo "path=dist/$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: soneta-play-${{ steps.version.outputs.name }}
+          path: |
+            dist/
+            TMessagesProj_App/build/outputs/mapping/bundleAfatRelease/mapping.txt
+          if-no-files-found: error
+
+      # Play needs the app to exist in Play Console with one bundle uploaded by hand first.
+      - name: Check for a Play service account
+        id: play
+        if: env.RELEASE == 'true'
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -n "$SERVICE_ACCOUNT" ]; then
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::PLAY_SERVICE_ACCOUNT_JSON is not set: upload the bundle from the artifacts in Play Console."
+          fi
+
+      - name: Upload to internal testing as a draft
+        if: steps.play.outputs.upload == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: app.soneta.android
+          releaseFiles: ${{ steps.aab.outputs.path }}
+          releaseName: ${{ steps.version.outputs.name }}
+          track: internal
+          status: draft
+          mappingFile: TMessagesProj_App/build/outputs/mapping/bundleAfatRelease/mapping.txt

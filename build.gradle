@@ -34,3 +34,48 @@ subprojects {
         }
     }
 }
+// Soneta: the version and release signing the app modules share.
+
+// The version code of SONETA_VERSION_NAME: MAJOR * 1,000,000 + MINOR * 1,000 + PATCH. The app
+// modules append one digit for the build's ABIs (TelegramBuildAppPlugin), so 1.0.0 is 10000009.
+ext.sonetaVersionName = SONETA_VERSION_NAME
+ext.sonetaVersionCode = {
+    def match = SONETA_VERSION_NAME =~ /^(\d+)\.(\d+)\.(\d+)$/
+    if (!match.matches()) {
+        throw new GradleException("SONETA_VERSION_NAME must be MAJOR.MINOR.PATCH, not '${SONETA_VERSION_NAME}'")
+    }
+    def (major, minor, patch) = [match.group(1), match.group(2), match.group(3)].collect { it as int }
+    if (major < 1 || major > 200 || minor > 999 || patch > 999) {
+        throw new GradleException("SONETA_VERSION_NAME '${SONETA_VERSION_NAME}' is out of range: MAJOR 1-200, MINOR and PATCH 0-999")
+    }
+    return major * 1_000_000 + minor * 1_000 + patch
+}()
+
+// The key that signs a release build, by kind: APK for the standalone APK, PLAY for the Google
+// Play upload key. SONETA_<KIND>_KEYSTORE (a path), SONETA_<KIND>_KEYSTORE_PASSWORD,
+// SONETA_<KIND>_KEY_ALIAS and SONETA_<KIND>_KEY_PASSWORD come from local.properties or the
+// environment. Without them Telegram's public key from the repository signs the build, as
+// before: fine on a developer's machine, never for a release, which the release workflows check.
+ext.sonetaSigning = { String kind ->
+    def localProperties = new Properties()
+    def localFile = rootProject.file('local.properties')
+    if (localFile.exists()) {
+        localFile.withInputStream { localProperties.load(it) }
+    }
+    def read = { String name -> localProperties.getProperty(name) ?: System.getenv(name) }
+    def keystore = read("SONETA_${kind}_KEYSTORE")
+    if (keystore) {
+        return [
+            storeFile    : rootProject.file(keystore),
+            storePassword: read("SONETA_${kind}_KEYSTORE_PASSWORD"),
+            keyAlias     : read("SONETA_${kind}_KEY_ALIAS"),
+            keyPassword  : read("SONETA_${kind}_KEY_PASSWORD"),
+        ]
+    }
+    return [
+        storeFile    : rootProject.file('TMessagesProj/config/release.keystore'),
+        storePassword: RELEASE_STORE_PASSWORD,
+        keyAlias     : RELEASE_KEY_ALIAS,
+        keyPassword  : RELEASE_KEY_PASSWORD,
+    ]
+}
