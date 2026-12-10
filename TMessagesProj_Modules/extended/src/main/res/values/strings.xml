@@ -2,6 +2,9 @@
 <resources>
     <string name="SonetaExtended">Soneta Extended</string>
     <string name="SonetaExtendedInfo">Ghost mode, message history, filters</string>
+    <string name="SonetaStreamerMode">Streamer mode</string>
+    <string name="SonetaStreamerModeInfo">While you stream or share your screen, the app looks like plain Telegram: deleted and edited marks, faded deleted messages, IDs and Soneta\'s menu entries are hidden, and so is your phone number. Ghost mode and message history keep working. Turn streamer mode off here.</string>
+    <string name="SonetaStreamerModeOn">Streamer mode is on. Turn it off in Settings → Soneta Extended.</string>
     <string name="SonetaGhostMode">Ghost mode</string>
     <string name="SonetaGhostModeEnable">Ghost mode</string>
     <string name="SonetaGhostModeOn">Ghost mode is on</string>

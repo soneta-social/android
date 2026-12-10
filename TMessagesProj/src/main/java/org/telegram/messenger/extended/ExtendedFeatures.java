@@ -54,6 +54,11 @@ public interface ExtendedFeatures {
     default void addMainMenuItems(BaseFragment fragment, ItemOptions options) {
     }
 
+    /** Whether to hide the user's own phone number on screen, as streamer mode does. */
+    default boolean hidesOwnPhone() {
+        return false;
+    }
+
     /** Whether to mark messages read on the server, and voice and video messages listened to. */
     default boolean shouldSendReadReceipts(int account, long dialogId) {
         return true;
