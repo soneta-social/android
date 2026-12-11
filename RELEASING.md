@@ -32,6 +32,10 @@ Soneta ships two builds, released separately:
 3. For Google Play, roll the draft out in Play Console, or upload the AAB from the workflow's
    artifacts when there is no service account.
 
+The newest APK is always at
+<https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, which the download
+button on soneta.co is meant to use. Keep the file's name: a version in it would break the link.
+
 The release build compiles the native libraries for four ABIs, so it takes a long while. Running
 a workflow by hand (Actions → Run workflow) builds without releasing; so does a pull request that
 changes the release workflows.
