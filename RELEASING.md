@@ -36,6 +36,26 @@ The newest APK is always at
 <https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, which the download
 button on soneta.co is meant to use. Keep the file's name: a version in it would break the link.
 
+## In-app updates
+
+The APK updates itself from this repository's GitHub releases (`SonetaUpdater` in
+`TMessagesProj_Modules/extended`). Every few hours, and when the user taps *Check for updates* in
+Settings → Soneta Extended, it reads the releases, takes the newest one tagged `apk-vX.Y.Z` that is
+neither a draft nor a pre-release, and offers it when its version is higher than the installed one.
+It downloads `Soneta.apk` and installs it only if:
+
+- its SHA-256 matches the digest GitHub shows for the asset, or else `Soneta.apk.sha256`;
+- it is `app.soneta.android` with the release's version code;
+- it is signed with the same key as the installed app.
+
+So a release must keep the tag pattern and the two asset names the workflow gives it. Release
+notes appear in the update sheet: GitHub's generated notes are shown without pull request links and
+authors, and hand-written notes as they are. To hold an update back, publish it as a pre-release or
+a draft. To withdraw one, delete the release or mark it a pre-release; apps that have not installed
+it yet stop offering it at their next check.
+
+Soneta 1.0.0 predates the updater: its users must install the next release by hand from the download link.
+
 The release build compiles the native libraries for four ABIs, so it takes a long while. Running
 a workflow by hand (Actions → Run workflow) builds without releasing; so does a pull request that
 changes the release workflows.

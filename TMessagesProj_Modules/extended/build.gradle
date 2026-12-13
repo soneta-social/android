@@ -30,4 +30,8 @@ dependencies {
     implementation project(':TMessagesProj')
     // The core's list views extend androidx.core classes, and the core does not expose them.
     implementation 'androidx.core:core:1.16.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    // android.jar's org.json is a stub in unit tests; this is the real one.
+    testImplementation 'org.json:json:20240303'
 }

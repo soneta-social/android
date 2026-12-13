@@ -16,6 +16,9 @@ import androidx.core.content.FileProvider;
 import org.json.JSONObject;
 import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.messenger.extended.ExtendedFeaturesImpl;
+import org.telegram.messenger.extended.SonetaUpdater;
+import org.telegram.messenger.extended.UpdateBar;
+import org.telegram.messenger.extended.UpdateSheet;
 import org.telegram.messenger.web.BuildConfig;
 import org.telegram.messenger.web.R;
 import org.telegram.tgnet.ConnectionsManager;
@@ -27,7 +30,6 @@ import org.telegram.ui.Components.AlertsCreator;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.UpdateAppAlertDialog;
-import org.telegram.ui.Components.UpdateLayout;
 import org.telegram.ui.IUpdateLayout;
 import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.SMSStatsActivity;
@@ -115,9 +117,61 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         return true;
     }
 
+    // Soneta: updates come from Soneta's GitHub releases, not from help.getAppUpdate, which only
+    // knows Telegram's APK. Returning true from isCustomUpdate() sends LaunchActivity down the
+    // custom update path; see SonetaUpdater.
+    @Override
+    public boolean isCustomUpdate() {
+        return true;
+    }
+
+    @Override
+    public void checkUpdate(boolean force, Runnable whenDone) {
+        SonetaUpdater.getInstance().checkForUpdate(force, result -> {
+            if (whenDone != null) {
+                whenDone.run();
+            }
+        });
+    }
+
+    @Override
+    public BetaUpdate getUpdate() {
+        return SonetaUpdater.getInstance().getUpdate();
+    }
+
+    @Override
+    public void downloadUpdate() {
+        SonetaUpdater.getInstance().download();
+    }
+
+    @Override
+    public void cancelDownloadingUpdate() {
+        SonetaUpdater.getInstance().cancelDownload();
+    }
+
+    @Override
+    public boolean isDownloadingUpdate() {
+        return SonetaUpdater.getInstance().isDownloading();
+    }
+
+    @Override
+    public float getDownloadingUpdateProgress() {
+        return SonetaUpdater.getInstance().getProgress();
+    }
+
+    @Override
+    public File getDownloadedUpdateFile() {
+        return SonetaUpdater.getInstance().getDownloadedFile();
+    }
+
+    @Override
+    public boolean showCustomUpdateAppPopup(Context context, BetaUpdate update, int account) {
+        return UpdateSheet.show(context);
+    }
+
     @Override
     public IUpdateLayout takeUpdateLayout(Activity activity, ViewGroup sideMenuContainer) {
-        return new UpdateLayout(activity, sideMenuContainer);
+        return new UpdateBar(activity, sideMenuContainer);
     }
 
     @Override
