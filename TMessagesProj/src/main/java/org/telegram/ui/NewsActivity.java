@@ -99,6 +99,7 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Components.FilterTabsView;
+import org.telegram.ui.Components.FeedBubbleSkeletonView;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.FragmentSearchField;
 import org.telegram.ui.Components.FeedRefreshLayout;
@@ -239,7 +240,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         TextView newPostsText;
         Boolean newPostsPillVisible;
         View emptyView;
-        FlickerLoadingView loadingView;
+        View loadingView; // [SONETA-BUBBLES] Compact's FlickerLoadingView rows, Expanded's FeedBubbleSkeletonView
         int caughtUpMessage = Utilities.random.nextInt(3);
         boolean loading, loaded, endReached, error, refreshPending, refreshing, retryRefresh;
         boolean cacheLoading, cacheLoaded, openRefreshInFlight, wantsOpenRefresh, hasNewer;
@@ -596,20 +597,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             // Search has no pull-to-refresh spinner, so a new query shows placeholders.
             if (isFullPageLoading(page)) {
-                if (state.loadingView == null) {
-                    state.loadingView = new FlickerLoadingView(context, resourceProvider);
-                    state.loadingView.setViewType(FlickerLoadingView.FEED_ITEM);
-                    state.loadingView.setIsSingleCell(false);
-                }
+                if (state.loadingView == null) state.loadingView = createLoadingView(context);
                 items.add(UItem.asFullscreenCustom(state.loadingView, 0, false));
             } else if ((page == SEARCH || !state.refreshing && state.cacheLoaded) && (state.loading || !state.loaded)) {
-                items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
+                items.add(loadingRow());
             } else if (state.error) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 items.add(UItem.asFullscreenCustom(state.emptyView, 0, true));
             } else if (page == SEARCH && items.size() == marketItems && marketModel != null && marketModel.getStatus() == NewsMarketCard.Model.LOADING) {
                 // [SONETA-MARKET] No posts for a cashtag: "nothing found" waits for its market, which may have a card.
-                items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
+                items.add(loadingRow());
             } else if (!state.loading && state.loaded && (items.size() == marketItems || state.endReached && page != SEARCH)) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 if (items.isEmpty()) {
@@ -689,6 +686,48 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return list;
     }
 
+    /** A page's placeholder while its first posts load: the compact rows' flicker, or a channel's bubble skeletons. */
+    private View createLoadingView(Context context) {
+        if (expandedMode) {
+            FeedBubbleSkeletonView skeleton = new FeedBubbleSkeletonView(context, false, resourceProvider);
+            skeleton.setBackgroundView(wallpaper);
+            return skeleton;
+        }
+        FlickerLoadingView flicker = new FlickerLoadingView(context, resourceProvider);
+        flicker.setViewType(FlickerLoadingView.FEED_ITEM);
+        flicker.setIsSingleCell(false);
+        return flicker;
+    }
+
+    /** The row under the posts while more load, in the feed's mode. */
+    private UItem loadingRow() {
+        return expandedMode ? FeedBubbleSkeletonView.Factory.of(-10, wallpaper) : UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM);
+    }
+
+    /**
+     * [SONETA-BUBBLES] Over the wallpaper an empty state stands as a chat's does (its empty view, its greeting): on a
+     * card in the service tint, its text in the service text color. On the plain background it stays as it is.
+     */
+    private View inServiceCard(Context context, LinearLayout content) {
+        content.setPadding(dp(20), dp(16), dp(20), dp(16));
+        content.setBackground(Theme.createServiceDrawable(dp(20), content, wallpaper, resourceProvider));
+        FrameLayout card = new FrameLayout(context) {
+            // The tint is cut from the wallpaper where the card stands: the feed scrolling it (caught up, under the
+            // posts) draws it anew, or it would carry its piece of the wallpaper along.
+            private final ViewTreeObserver.OnScrollChangedListener onScroll = content::invalidate;
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                getViewTreeObserver().addOnScrollChangedListener(onScroll);
+            }
+            @Override protected void onDetachedFromWindow() {
+                getViewTreeObserver().removeOnScrollChangedListener(onScroll);
+                super.onDetachedFromWindow();
+            }
+        };
+        card.addView(content, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 12, 24, 12));
+        return card;
+    }
+
     private View createEmptySearchView(Context context) {
         RLottieImageView sticker = new RLottieImageView(context);
         sticker.setAnimation(R.raw.utyan_empty, 130, 130);
@@ -698,13 +737,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         title.setText(getString(R.string.SearchEmptyViewTitle2));
         title.setTextSize(20);
         title.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        ThemeBind.textColor(title, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(context);
         subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
         subtitle.setTextSize(14);
-        ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+        ThemeBind.textColor(subtitle, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         subtitle.setGravity(Gravity.CENTER);
 
         LinearLayout content = new LinearLayout(context) {
@@ -731,7 +770,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         content.addView(sticker, LayoutHelper.createLinear(130, 130, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         content.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
-        return content;
+        return expandedMode ? inServiceCard(context, content) : content;
     }
 
     private void setSearching(boolean value) {
@@ -959,12 +998,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private View createEmptyFeedView(Context context, int message) {
-        FrameLayout empty = new FrameLayout(context);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setPadding(dp(24), dp(24), dp(24), dp(24));
-        empty.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         BackupImageView sticker = new BackupImageView(context);
         content.addView(sticker, LayoutHelper.createLinear(130, 130, Gravity.CENTER_HORIZONTAL));
@@ -974,16 +1010,20 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         title.setText(getString(message == 1 ? R.string.NewsCaughtUpTitleScroll : message == 2 ? R.string.NewsCaughtUpTitleHeadlines : R.string.NewsCaughtUpTitle));
         title.setTextSize(20);
         title.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        ThemeBind.textColor(title, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
         title.setGravity(Gravity.CENTER);
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
 
         TextView subtitle = new TextView(context);
         subtitle.setText(getString(message == 1 ? R.string.NewsCaughtUpSubtitleScroll : message == 2 ? R.string.NewsCaughtUpSubtitleHeadlines : R.string.NewsCaughtUpSubtitle));
         subtitle.setTextSize(14);
-        ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+        ThemeBind.textColor(subtitle, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         subtitle.setGravity(Gravity.CENTER);
         content.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+        if (expandedMode) return inServiceCard(context, content);
+        FrameLayout empty = new FrameLayout(context);
+        content.setPadding(dp(24), dp(24), dp(24), dp(24));
+        empty.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
         return empty;
     }
 
@@ -2646,6 +2686,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             FeedState state = feeds[page];
             anchors[page] = null;
             state.heights.clear();
+            // The placeholders (loading, nothing found, caught up) are the mode's own: made anew for it.
+            state.emptyView = null;
+            state.loadingView = null;
             UniversalRecyclerView list = state.list;
             if (list == null) continue;
             int position = RecyclerView.NO_POSITION, offset = 0;
