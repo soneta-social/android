@@ -92,9 +92,9 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
     private boolean useProxySettings;
 
     private int rowCount;
-    @Keep
     private int autoProxyRow;
     private int autoProxyInfoRow;
+    @Keep
     private int useProxyRow;
     private int useProxyShadowRow;
     private int connectionsHeaderRow;
