@@ -49,6 +49,21 @@ You will require Android Studio 2025.1.4, Android NDK 27.2.12479018 and Android 
 5. Review the remaining values in `BuildVars.java` (SafetyNet key, Google auth client id, Huawei ids).
 6. Open the project in Android Studio (open, not import) and build.
 
+### Proxy fallback
+
+When Telegram cannot be reached directly (it is blocked in the user's country), the app connects
+through a free public MTProto proxy and moves to the next one when it stops working
+(`ProxyFallbackController.java`). The proxies come from public lists that other people keep:
+
+- `scripts/proxy-list/collect.py` gathers them, drops what is malformed or refuses connections,
+  and puts fake TLS proxies first;
+- the `Proxy list` workflow runs it hourly and force-pushes the result to the `proxy-list` branch,
+  which the app downloads from raw.githubusercontent.com or jsDelivr;
+- `TMessagesProj/src/main/assets/soneta_proxies.txt` is the copy a first launch uses before it can
+  download anything; release builds refresh it from the `proxy-list` branch.
+
+The fallback can be turned off under Settings → Data and Storage → Proxy.
+
 ### Localization
 
 Translations come from https://translations.telegram.org/en/android/ (cloud langpacks).

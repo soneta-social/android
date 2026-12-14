@@ -12135,4 +12135,8 @@
     <string name="AdsInfoCompactLaunchTitle">Easy to Launch</string>
     <string name="AdsInfoCompactLaunchText">Anyone can launch ads — even with minimal budgets.</string>
     <string name="AdsInfoCompactButton">Launch your Ad</string>
+    <string name="ProxyFallback">Connect automatically</string>
+    <string name="ProxyFallbackInfo">If Telegram cannot be reached directly, Soneta connects through a free public proxy and moves to another one when it stops working. Your messages stay encrypted; the proxy owner sees only your IP address and that you use Telegram.</string>
+    <string name="ProxyFallbackLabel">auto</string>
+    <string name="ProxyFallbackConnected">Telegram is unreachable directly, so Soneta connected through a public proxy.</string>
 </resources>

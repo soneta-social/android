@@ -22,6 +22,18 @@ runs:
         git submodule update --init --recursive --depth 1 --jobs 8 \
           || git submodule update --init --recursive --jobs 8
 
+    # The copy in the APK is what a first launch falls back to when Telegram is blocked and the
+    # list cannot be downloaded either; the committed one is kept if the branch cannot be read.
+    - name: Bundle the current proxy list
+      shell: bash
+      run: |
+        url="https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/proxy-list/proxies.txt"
+        if curl -fsSL -m 60 "$url" -o "$RUNNER_TEMP/proxies.txt" && grep -q '^tg://proxy?' "$RUNNER_TEMP/proxies.txt"; then
+          cp "$RUNNER_TEMP/proxies.txt" TMessagesProj/src/main/assets/soneta_proxies.txt
+        else
+          echo "::warning::Could not read the proxy-list branch; bundling the committed proxy list."
+        fi
+
     - uses: actions/setup-java@v4
       with:
         distribution: temurin

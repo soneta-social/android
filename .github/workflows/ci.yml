@@ -62,3 +62,6 @@ jobs:
       - name: Run the extended module's unit tests
         if: matrix.name == 'standalone'
         run: ./gradlew :TMessagesProj_Modules:extended:testDebugUnitTest
+      - name: Run the main module's unit tests
+        if: matrix.name == 'play'
+        run: ./gradlew :TMessagesProj:testDebugUnitTest
