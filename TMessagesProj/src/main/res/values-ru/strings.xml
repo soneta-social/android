@@ -263,4 +263,8 @@
     <string name="RemindTodayAt">\'Отправить сегодня в\' HH:mm</string>
     <string name="RemindDayAt">\'Отправить\' d MMM \'в\' HH:mm</string>
     <string name="RemindDayYearAt">\'Напомнить\' d MMM yyyy \'в\' HH:mm</string>
+    <string name="ProxyFallback">Подключаться автоматически</string>
+    <string name="ProxyFallbackInfo">Если Telegram недоступен напрямую, Soneta подключится через бесплатный публичный прокси и сама сменит его, когда он перестанет работать. Сообщения остаются зашифрованными: владелец прокси видит только ваш IP-адрес и то, что вы пользуетесь Telegram.</string>
+    <string name="ProxyFallbackLabel">авто</string>
+    <string name="ProxyFallbackConnected">Telegram недоступен напрямую — Soneta подключилась через публичный прокси.</string>
 </resources>

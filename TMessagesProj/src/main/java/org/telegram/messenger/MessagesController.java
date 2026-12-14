@@ -8990,6 +8990,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 promoDialogId = did;
                 if (res.proxy) {
                     promoDialogType = PROMO_TYPE_PROXY;
+                    // The user did not choose a proxy the fallback picked, nor its sponsor's channel.
+                    if (ProxyFallbackController.isAutoProxyActive()) {
+                        noDialog = true;
+                    }
                 } else if (!TextUtils.isEmpty(res.psa_type)) {
                     promoDialogType = PROMO_TYPE_PSA;
                     promoPsaType = res.psa_type;
