@@ -42,12 +42,12 @@ jobs:
               fi
             done
           done
-          deps TMessagesProj_AppStandalone afatLiteStandaloneRuntimeClasspath
+          deps TMessagesProj_AppStandalone afatStandardStandaloneRuntimeClasspath
           if grep -q "TMessagesProj_Modules:extended" deps.txt; then
-            echo "::error::The Lite APK depends on :TMessagesProj_Modules:extended; only the Extended APK may."
+            echo "::error::The standard APK depends on :TMessagesProj_Modules:extended; only the Extended APK may."
             exit 1
           fi
-          for edition in Lite Extended; do
+          for edition in Standard Extended; do
             deps TMessagesProj_AppStandalone "afat${edition}StandaloneRuntimeClasspath"
             if ! grep -q "TMessagesProj_Modules:updater" deps.txt; then
               echo "::error::The $edition APK lost :TMessagesProj_Modules:updater and could not update itself."
@@ -64,10 +64,10 @@ jobs:
         include:
           - name: play
             task: ":TMessagesProj_App:compileAfatDebugJavaWithJavac"
+          - name: standard
+            task: ":TMessagesProj_AppStandalone:compileAfatStandardDebugJavaWithJavac"
           - name: extended
             task: ":TMessagesProj_AppStandalone:compileAfatExtendedDebugJavaWithJavac"
-          - name: lite
-            task: ":TMessagesProj_AppStandalone:compileAfatLiteDebugJavaWithJavac"
     name: compile (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -81,7 +81,7 @@ jobs:
       - name: Compile
         run: ./gradlew "${{ matrix.task }}"
       - name: Run the updater's unit tests
-        if: matrix.name == 'lite'
+        if: matrix.name == 'standard'
         run: ./gradlew :TMessagesProj_Modules:updater:testDebugUnitTest
       - name: Run the main module's unit tests
         if: matrix.name == 'play'

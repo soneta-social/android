@@ -5,13 +5,14 @@ separately:
 
 | Build | Module (variant) | Tag | Workflow | Result |
 |---|---|---|---|---|
-| `Soneta.apk`, with Soneta Extended | `TMessagesProj_AppStandalone` (`afatExtendedStandalone`) | `apk-vX.Y.Z` | `release-apk.yml` | One GitHub release with both APKs and their SHA-256 |
-| `Soneta-Lite.apk`, without Soneta Extended | `TMessagesProj_AppStandalone` (`afatLiteStandalone`) | | | |
+| `Soneta.apk`, the standard APK | `TMessagesProj_AppStandalone` (`afatStandardStandalone`) | `apk-vX.Y.Z` | `release-apk.yml` | One GitHub release with both APKs and their SHA-256 |
+| `Soneta-Extended.apk`, with Soneta Extended | `TMessagesProj_AppStandalone` (`afatExtendedStandalone`) | | | |
 | Google Play bundle, without Soneta Extended and the updater | `TMessagesProj_App` | `play-vX.Y.Z` | `release-play.yml` | An AAB artifact; a draft on Play's internal track if a service account is set |
 
 The two APKs are flavors of the `edition` dimension: `extended` depends on
-`TMessagesProj_Modules/extended`, `lite` does not, and both depend on `TMessagesProj_Modules/updater`.
-CI checks that the Lite APK has no Soneta Extended and that the store builds have neither module.
+`TMessagesProj_Modules/extended`, `standard` does not, and both depend on
+`TMessagesProj_Modules/updater`. CI checks that the standard APK has no Soneta Extended and that
+the store builds have neither module.
 They are the same app, `app.soneta.android.web` signed with the same key and with the same version
 code, so installing one over the other switches editions and keeps the user's chats and login.
 
@@ -42,8 +43,8 @@ code, so installing one over the other switches editions and keeps the user's ch
 
 The newest APKs are always at
 
-- <https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, with Soneta Extended;
-- <https://github.com/soneta-social/android/releases/latest/download/Soneta-Lite.apk>, without it;
+- <https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, the standard APK;
+- <https://github.com/soneta-social/android/releases/latest/download/Soneta-Extended.apk>, with Soneta Extended;
 
 which the download buttons on soneta.co are meant to use. Keep the files' names: a version in them
 would break the links, and the updaters look for them.
@@ -55,8 +56,8 @@ Both APKs update themselves from this repository's GitHub releases (`SonetaUpdat
 Settings → Updates, it reads the releases, takes the newest one tagged `apk-vX.Y.Z` that is
 neither a draft nor a pre-release and has its edition's APK, and offers it when its version is
 higher than the installed one. An APK knows its edition from the `app.soneta.edition` meta-data in
-its manifest, `extended` or `lite`, and downloads only its own file: `Soneta.apk` or
-`Soneta-Lite.apk`. It installs it only if:
+its manifest, `standard` or `extended`, and downloads only its own file: `Soneta.apk` or
+`Soneta-Extended.apk`. It installs it only if:
 
 - its SHA-256 matches the digest GitHub shows for the asset, or else the asset of the same name
   with `.sha256` appended;
@@ -64,7 +65,8 @@ its manifest, `extended` or `lite`, and downloads only its own file: `Soneta.apk
 - it is signed with the same key as the installed app.
 
 So a release must keep the tag pattern and the four asset names the workflow gives it.
-`Soneta.apk` stays the Extended APK: Soneta 1.1.0, which only had that edition, updates from it.
+Soneta 1.1.0's updater only knows `Soneta.apk`, so 1.1.0, which had Soneta Extended, updates to the
+standard APK; its users get Soneta Extended back by installing `Soneta-Extended.apk` over it.
 
 Release notes appear in the update sheet: GitHub's generated notes are shown without pull request
 links and authors, and hand-written notes as they are. To hold an update back, publish it as a pre-release or

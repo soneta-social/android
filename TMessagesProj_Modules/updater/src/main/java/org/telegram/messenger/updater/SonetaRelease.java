@@ -21,10 +21,10 @@ import java.util.regex.Pattern;
 public final class SonetaRelease {
 
     public static final String TAG_PREFIX = "apk-v";
-    /** The edition with Soneta Extended, as the APK's app.soneta.edition meta-data names it. */
+    /** The standard edition, without Soneta Extended, as the APK's app.soneta.edition meta-data names it. */
+    public static final String EDITION_STANDARD = "standard";
+    /** The edition with Soneta Extended. */
     public static final String EDITION_EXTENDED = "extended";
-    /** The edition without Soneta Extended. */
-    public static final String EDITION_LITE = "lite";
 
     private static final Pattern VERSION = Pattern.compile("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$");
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
@@ -61,15 +61,15 @@ public final class SonetaRelease {
 
     /**
      * The name of the edition's APK in a release, or null for an edition this updater does not
-     * know. The Extended APK keeps the name it had before there were editions: Soneta 1.1.0, which
-     * only knows that name, updates to it, and so does the download link on soneta.co.
+     * know. The standard APK has the name the APK had before there were editions, the only one
+     * Soneta 1.1.0's updater knows: 1.1.0 had Soneta Extended, but updates to the standard edition.
      */
     @Nullable
     public static String apkName(@Nullable String edition) {
-        if (EDITION_EXTENDED.equals(edition)) {
+        if (EDITION_STANDARD.equals(edition)) {
             return "Soneta.apk";
-        } else if (EDITION_LITE.equals(edition)) {
-            return "Soneta-Lite.apk";
+        } else if (EDITION_EXTENDED.equals(edition)) {
+            return "Soneta-Extended.apk";
         }
         return null;
     }

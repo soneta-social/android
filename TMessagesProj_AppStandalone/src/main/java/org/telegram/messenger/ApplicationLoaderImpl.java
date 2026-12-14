@@ -48,7 +48,7 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         return true;
     }
 
-    // Soneta: Soneta Extended in the Extended APK, nothing in the Lite one (see EditionFeatures).
+    // Soneta: Soneta Extended in the Extended APK, nothing in the standard one (see EditionFeatures).
     @Override
     protected ExtendedFeatures onCreateExtendedFeatures() {
         return EditionFeatures.create();

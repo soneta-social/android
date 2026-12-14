@@ -104,8 +104,9 @@ android {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
     }
 
-    // Soneta: the edition is the second dimension. One APK has Soneta Extended, the other does not;
-    // both are released together and each updates only from its own file (see RELEASING.md).
+    // Soneta: the edition is the second dimension. The standard APK has no Soneta Extended, the
+    // Extended APK has it; both are released together and each updates only from its own file
+    // (see RELEASING.md).
     flavorDimensions = ["minApi", "edition"]
 
     productFlavors {
@@ -118,13 +119,13 @@ android {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
             }
         }
+        standard {
+            dimension "edition"
+            manifestPlaceholders = [sonetaEdition: "standard"]
+        }
         extended {
             dimension "edition"
             manifestPlaceholders = [sonetaEdition: "extended"]
-        }
-        lite {
-            dimension "edition"
-            manifestPlaceholders = [sonetaEdition: "lite"]
         }
     }
 
@@ -160,7 +161,7 @@ android {
     }
 }
 
-// Only the Extended APK has Soneta Extended; CI checks that the Lite APK does not pull it in.
+// Only the Extended APK has Soneta Extended; CI checks that the standard APK does not pull it in.
 dependencies {
     extendedImplementation project(':TMessagesProj_Modules:extended')
 }

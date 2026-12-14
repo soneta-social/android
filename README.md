@@ -66,11 +66,11 @@ The fallback can be turned off under Settings → Data and Storage → Proxy.
 
 ### Editions
 
-The standalone APK comes in two editions, flavors of `TMessagesProj_AppStandalone`: `extended`
-(`Soneta.apk`) with Soneta Extended (`TMessagesProj_Modules/extended`: ghost mode, message history,
-filters and more), and `lite` (`Soneta-Lite.apk`) without it. Both update themselves from GitHub
-releases (`TMessagesProj_Modules/updater`, Settings → Updates); the Google Play build has neither
-module. See [RELEASING.md](RELEASING.md).
+The standalone APK comes in two editions, flavors of `TMessagesProj_AppStandalone`: `standard`
+(`Soneta.apk`), and `extended` (`Soneta-Extended.apk`) with Soneta Extended
+(`TMessagesProj_Modules/extended`: ghost mode, message history, filters and more). Both update
+themselves from GitHub releases (`TMessagesProj_Modules/updater`, Settings → Updates); the Google
+Play build has neither module. See [RELEASING.md](RELEASING.md).
 
 ### Localization
 

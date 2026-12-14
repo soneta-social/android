@@ -4,7 +4,7 @@
     android:installLocation="auto">
 
     <application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">
-        <!-- Soneta: the APK's edition, extended or lite, from the build's flavor. The updater only
+        <!-- Soneta: the APK's edition, standard or extended, from the build's flavor. The updater only
              installs an APK of its own edition (see SonetaUpdater). -->
         <meta-data
             android:name="app.soneta.edition"

@@ -50,7 +50,7 @@ import app.soneta.updater.R;
  * apk-v* release (see {@link SonetaRelease}), downloads the APK of this app's edition and installs
  * it once the file's SHA-256 matches the release and the APK is a newer Soneta of the same edition
  * signed with the installed app's key. The edition comes from the app.soneta.edition meta-data the
- * build puts in the manifest, so an Extended APK never turns into a Lite one and back. The core
+ * build puts in the manifest, so a standard APK never turns into an Extended one and back. The core
  * reaches it through ApplicationLoaderImpl's custom update hooks, which drive LaunchActivity's
  * update popup, the chat list's update bar and the Updates entry in Settings.
  *
@@ -66,7 +66,7 @@ public final class SonetaUpdater {
     private static final String APK_MIME = "application/vnd.android.package-archive";
     /** The manifest meta-data naming the APK's edition, set by TMessagesProj_AppStandalone's flavors. */
     private static final String EDITION_META_DATA = "app.soneta.edition";
-    /** The edition whose APK was stored before there were editions: 1.1.0 only had Soneta Extended. */
+    /** The APK a release stored before there were editions points at. */
     private static final String LEGACY_APK_NAME = "Soneta.apk";
 
     public enum Result { UPDATE_AVAILABLE, UP_TO_DATE, FAILED }

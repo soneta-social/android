@@ -1,6 +1,7 @@
 // Soneta Extended, the extended features of the Extended APK (see ExtendedFeatures in TMessagesProj).
-// Only TMessagesProj_AppStandalone's extended flavor may depend on this module: neither the Lite
-// APK nor the Google Play build may contain its code, and CI checks that they do not pull it in.
+// Only TMessagesProj_AppStandalone's extended flavor may depend on this module: neither the
+// standard APK nor the Google Play build may contain its code, and CI checks that they do not
+// pull it in.
 apply plugin: 'com.android.library'
 
 android {
