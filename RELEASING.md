@@ -64,9 +64,10 @@ its manifest, `extended` or `lite`, and downloads only its own file: `Soneta.apk
 - it is signed with the same key as the installed app.
 
 So a release must keep the tag pattern and the four asset names the workflow gives it.
-`Soneta.apk` stays the Extended APK: Soneta 1.1.0, which only had that edition, updates from it. Release
-notes appear in the update sheet: GitHub's generated notes are shown without pull request links and
-authors, and hand-written notes as they are. To hold an update back, publish it as a pre-release or
+`Soneta.apk` stays the Extended APK: Soneta 1.1.0, which only had that edition, updates from it.
+
+Release notes appear in the update sheet: GitHub's generated notes are shown without pull request
+links and authors, and hand-written notes as they are. To hold an update back, publish it as a pre-release or
 a draft. To withdraw one, delete the release or mark it a pre-release; apps that have not installed
 it yet stop offering it at their next check.
 
