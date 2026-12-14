@@ -159,8 +159,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private static final int RETRY = -1;
     private static final int RETRY_CATEGORIES = -2;
     private static final int ADDED = 1, SEARCH = 2;
-    private static final int MODE_TOGGLE = 1;
-    private static final String EXPANDED_KEY = "news_expanded";
+    // [SONETA-BUBBLES] Expanded is the bubbles now, and the first choice: the cards' old "news_expanded" is not read.
+    private static final String EXPANDED_KEY = "news_bubbles";
     private static final float MORPH_STIFFNESS = 460f;
     private final FeedState[] feeds = {new FeedState(), new FeedState(), new FeedState()};
     private final ArrayList<TL_feed.InterestCategory> categories = new ArrayList<>();
@@ -179,13 +179,17 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private ButtonWithCounterView saveInterestsButton;
     private Boolean saveInterestsPillVisible;
     private View headerFade;
-    private ActionBarMenuItem modeToggle;
     private boolean searching, searchResultsVisible;
     private int imeHeight, targetImeHeight;
     private String searchQuery = "";
     private Runnable searchRunnable;
     private SimpleActionBarMenu headerMenu;
-    private boolean expandedMode = true; // [SONETA-BUBBLES] posts are chat bubbles, always whole: no compact mode
+    // [SONETA-BUBBLES] Compact shows the cards' compact rows; Expanded shows the posts as chat bubbles.
+    private boolean expandedMode = MessagesController.getGlobalMainSettings().getBoolean(EXPANDED_KEY, true);
+    // [SONETA-BUBBLES] The chat wallpaper under the bubbles, and how far it is in (0 in Compact, 1 in Expanded).
+    private SizeNotifierFrameLayout wallpaper;
+    private float bubblesShown = expandedMode ? 1f : 0f;
+    private ValueAnimator bubblesAnimator;
     // Compact (0) to Expanded (1), for every row the user hasn't switched on its own.
     private final MorphValue mode = new MorphValue(expandedMode ? 1f : 0f, expandedMode ? 1f : 0f);
     // Rows switched by a swipe, per tab; a switch of the feed's mode takes them along and forgets them.
@@ -319,11 +323,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // A rebuild (clearViews) brings a new action bar with the search closed: so is the state.
         searching = searchResultsVisible = false;
         searchQuery = "";
-        // A glass header as in Settings: the For you / Added switch in the middle, the "…" pill on the right.
+        // A glass header as in Settings: Compact / Expanded on the left, For you / Added in the middle, Tune on the right.
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
-                if (id == MODE_TOGGLE) setExpandedMode(!expandedMode);
-                else if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
+                if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
+                else if (id == -1) setExpandedMode(!expandedMode); // [SONETA-BUBBLES] the left corner's switch
             }
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
@@ -339,16 +343,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             @Override public void onHideSubMenu() {}
         });
-        // One button in the corner island: it shows the mode a tap switches to.
-        // [SONETA-BUBBLES] No compact / expanded switch: posts are chat bubbles.
-        if (!BUBBLES) {
-            modeToggle = menu.addItem(MODE_TOGGLE, expandedMode ? R.drawable.news_compact : R.drawable.news_expanded);
-            updateModeToggle(false);
-        }
         // [NEWS-ADS] The left corner island switches the trial ad designs.
         if (NewsAds.CONSTRUCTOR) {
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
             simpleActionBar.setBackButtonContentDescription("Ad designs");
+        } else {
+            // [SONETA-BUBBLES] The left corner island switches Compact and Expanded: it shows the mode a tap switches to.
+            updateModeToggle(false);
         }
         FrameLayout root = new FrameLayout(context) {
             @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -384,16 +385,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return WindowInsetsCompat.CONSUMED;
         });
         ThemeBind.backgroundColor(root, Theme.key_windowBackgroundWhite, getResourceProvider());
-        if (BUBBLES) {
-            // [SONETA-BUBBLES] The chat wallpaper under the bubbles, as in a chat.
-            Theme.createChatResources(context, false);
-            SizeNotifierFrameLayout wallpaper = new SizeNotifierFrameLayout(context) {
-                @Override protected boolean isActionBarVisible() { return false; }
-            };
-            wallpaper.setOccupyStatusBar(false); // the feed runs under the status bar: so does the wallpaper
-            wallpaper.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
-            root.addView(wallpaper, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        }
+        // [SONETA-BUBBLES] The chat wallpaper under the bubbles, as in a chat; Compact keeps the plain background.
+        Theme.createChatResources(context, false);
+        wallpaper = new SizeNotifierFrameLayout(context) {
+            @Override protected boolean isActionBarVisible() { return false; }
+        };
+        wallpaper.setOccupyStatusBar(false); // the feed runs under the status bar: so does the wallpaper
+        wallpaper.setBackgroundImage(Theme.getCachedWallpaper(), Theme.isWallpaperMotion());
+        root.addView(wallpaper, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (bubblesAnimator != null) bubblesAnimator.cancel();
+        setBubblesShown(expandedMode ? 1f : 0f);
         fragmentView = root;
         if (LaunchActivity.instance != null) {
             LaunchActivity.instance.getRootAnimatedInsetsListener().subscribeToWindowInsetsAnimation(this);
@@ -493,7 +494,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             private final Paint fadePaint = new Paint();
             private int fadeColor, fadeHeight;
             @Override protected void onDraw(Canvas canvas) {
-                if (BUBBLES) return; // [SONETA-BUBBLES] no white over the wallpaper; the header's glass is enough
+                // [SONETA-BUBBLES] no white over the wallpaper; the header's glass is enough
+                if (bubblesShown >= 1f) return;
                 int color = getThemedColor(Theme.key_windowBackgroundWhite);
                 if (fadePaint.getShader() == null || fadeColor != color || fadeHeight != getHeight()) {
                     fadeColor = color;
@@ -506,6 +508,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                         ColorUtils.setAlphaComponent(color, 0),
                     }, null, Shader.TileMode.CLAMP));
                 }
+                fadePaint.setAlpha((int) (255 * (1f - bubblesShown)));
                 canvas.drawRect(0, 0, getWidth(), getHeight(), fadePaint);
             }
         };
@@ -575,7 +578,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             for (Object object : state.items) {
                 if (object instanceof MessageObject) {
                     MessageObject message = (MessageObject) object;
-                    items.add(BUBBLES ? FeedBubbleCell.Factory.of(message, state.albums.get(message)) : FeedItemCell.Factory.of(message, state.albums.get(message)));
+                    items.add(expandedMode ? FeedBubbleCell.Factory.of(message, state.albums.get(message)) : FeedItemCell.Factory.of(message, state.albums.get(message)));
                     // [NEWS-ADS] An ad stands after the post placeAds put it after.
                     NewsAds.Ad ad = adDesign != NewsAds.DESIGN_OFF && !adsAfter.isEmpty() ? adsAfter.get(readKey(message.messageOwner)) : null;
                     if (ad != null) {
@@ -651,8 +654,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             return true;
         });
         list.setClipToPadding(false);
-        // [SONETA-BUBBLES] The rows are see-through, over the wallpaper: the adapter paints no white under them.
-        if (BUBBLES) list.adapter.setApplyBackground(false);
+        // [SONETA-BUBBLES] The bubbles are see-through, over the wallpaper: the adapter paints no white under them.
+        list.adapter.setApplyBackground(!expandedMode);
         list.setPadding(0, getHeaderHeight(), 0, getListBottomPadding(page));
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
@@ -778,6 +781,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private org.telegram.ui.Components.RLottieDrawable toggleShrink, toggleEnlarge;
+    private View toggleParent;
 
     /**
      * The toggle's icon is the action it performs, as the link preview's media size button (MessagePreviewView's
@@ -785,11 +789,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
      * animation once from its start, otherwise its last frame stands.
      */
     private void updateModeToggle(boolean animated) {
-        if (modeToggle == null) return;
-        modeToggle.setContentDescription(getString(expandedMode ? R.string.NewsCompact : R.string.NewsExpanded));
-        ImageView view = modeToggle.getIconView();
-        if (view == null) return;
-        if (toggleShrink == null) {
+        // [SONETA-BUBBLES] The switch is the header's left corner island (the back button's place).
+        if (simpleActionBar == null || NewsAds.CONSTRUCTOR) return;
+        View view = simpleActionBar.getBackButton();
+        if (toggleShrink == null || toggleParent != view) { // a rebuilt header has a new button
+            toggleParent = view;
             toggleShrink = toggleLottie(R.raw.media_shrink, view);
             toggleEnlarge = toggleLottie(R.raw.media_enlarge, view);
         }
@@ -799,13 +803,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (play) {
             toggleShrink.setCurrentFrame(0);
             toggleEnlarge.setCurrentFrame(0);
-            view.setImageDrawable(current);
             current.start();
         } else {
             current.stop();
             current.setCurrentFrame(current.getFramesCount() - 1, false);
-            view.setImageDrawable(current);
         }
+        if (simpleActionBar.getBackButtonDrawable() != current) simpleActionBar.setBackButtonDrawable(current);
+        simpleActionBar.setBackButtonContentDescription(getString(expandedMode ? R.string.NewsCompact : R.string.NewsExpanded));
     }
 
     private static org.telegram.ui.Components.RLottieDrawable toggleLottie(int res, View parent) {
@@ -2622,19 +2626,61 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
     }
 
-    /** Switches every row between Compact and Expanded; each list keeps the row it is read at in place. */
+    /**
+     * [SONETA-BUBBLES] Switches the feed between Compact (the cards' compact rows on the plain background) and Expanded
+     * (the posts as chat bubbles over the chat wallpaper); each list keeps the row at its top where it was.
+     */
     private void setExpandedMode(boolean expanded) {
         if (expandedMode == expanded) return;
         expandedMode = expanded;
-        // The rows ahead now show other pictures (gallery or thumbnails): fetched anew for the mode.
+        // The rows ahead now show other pictures (bubbles or thumbnails): fetched anew for the mode.
         java.util.Arrays.fill(prefetchedFrom, -1);
         updateModeToggle(true);
         MessagesController.getGlobalMainSettings().edit().putBoolean(EXPANDED_KEY, expanded).apply();
         haptic();
-        for (int page = 0; page < feeds.length; page++) anchors[page] = captureCentredAnchor(page);
         float target = expanded ? 1f : 0f;
-        for (MorphValue row : rowModes.values()) row.animateTo(target);
-        mode.animateTo(target);
+        for (MorphValue row : rowModes.values()) row.cancel();
+        rowModes.clear();
+        mode.jumpTo(target);
+        for (int page = 0; page < feeds.length; page++) {
+            FeedState state = feeds[page];
+            anchors[page] = null;
+            state.heights.clear();
+            UniversalRecyclerView list = state.list;
+            if (list == null) continue;
+            int position = RecyclerView.NO_POSITION, offset = 0;
+            for (int i = 0; i < list.getChildCount() && position == RecyclerView.NO_POSITION; i++) {
+                View child = list.getChildAt(i);
+                position = list.getChildAdapterPosition(child);
+                offset = child.getTop() - list.getPaddingTop();
+            }
+            list.adapter.setApplyBackground(!expanded);
+            list.adapter.update(false);
+            // Another kind of row (and the views the adapter painted white or not): none of the old views is reused.
+            list.setAdapter(list.adapter);
+            if (position != RecyclerView.NO_POSITION) list.layoutManager.scrollToPositionWithOffset(position, offset);
+        }
+        if (bubblesAnimator != null) bubblesAnimator.cancel();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {
+            setBubblesShown(target);
+            return;
+        }
+        bubblesAnimator = ValueAnimator.ofFloat(bubblesShown, target);
+        bubblesAnimator.setDuration(220);
+        bubblesAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT);
+        bubblesAnimator.addUpdateListener(a -> setBubblesShown((float) a.getAnimatedValue()));
+        bubblesAnimator.start();
+    }
+
+    /** [SONETA-BUBBLES] The wallpaper fades in over the plain background, and the header's white fade out. */
+    private void setBubblesShown(float shown) {
+        bubblesShown = shown;
+        if (wallpaper != null) {
+            wallpaper.setAlpha(shown);
+            wallpaper.setVisibility(shown > 0f ? View.VISIBLE : View.GONE);
+        }
+        if (headerFade != null) headerFade.invalidate();
+        updateSearchField();
     }
 
     /** Expands or collapses one row; it keeps its top, and lands in view if it was partly above. */
@@ -2979,13 +3025,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         void cancel() {
             if (spring != null) spring.cancel();
         }
+
+        /** Stands at {@code to} at once. */
+        void jumpTo(float to) {
+            cancel();
+            value = target = to;
+        }
     }
 
     /** A feed list whose rows morph between the modes and reveal Expand / Collapse by a swipe from their edge zone. */
     private static final boolean ROW_SWIPE_ENABLED = false;
-    /** [SONETA-BUBBLES] Posts as chat bubbles (FeedBubbleCell) instead of the cards (FeedItemCell). */
-    static final boolean BUBBLES = true;
-
     private class FeedList extends UniversalRecyclerView implements FeedItemCell.Host, FeedAdCell.Host, FeedBubbleCell.Host {
         private final int page;
         private final int touchSlop;
@@ -3433,7 +3482,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         float alpha = AndroidUtilities.lerp(1f - collapse / height, 1f, searchFieldOpen);
         searchField.setAlpha(alpha);
         searchField.setVisibility(alpha > 0 ? View.VISIBLE : View.INVISIBLE);
-        searchField.setBlurredBackgroundVisibility(searchFieldOpen);
+        // [SONETA-BUBBLES] On the wallpaper the resting field's plain fill is all but transparent: it wears the glass.
+        searchField.setBlurredBackgroundVisibility(Math.max(searchFieldOpen, bubblesShown));
         // In the header row it sits above the header, so its X and its text take the touches there.
         searchField.setTranslationZ(searchFieldOpen > 0 ? dp(1) : 0);
         float header = 1f - searchFieldOpen;
@@ -3449,6 +3499,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 simpleActionBar.setMenuPillAlpha(header);
             }
         }
+        // [SONETA-BUBBLES] The left corner's Compact / Expanded switch goes with the menu.
+        if (simpleActionBar != null) simpleActionBar.setBackButtonAlpha(header);
         updateNewPostsPillPosition(0);
         updateNewPostsPillPosition(1);
     }

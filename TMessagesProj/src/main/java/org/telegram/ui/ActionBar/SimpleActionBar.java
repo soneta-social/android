@@ -1071,6 +1071,19 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         return backButton;
     }
 
+    private float backButtonAlpha = 1f;
+
+    /** [SONETA-BUBBLES] Fades a shown back button and its glass, e.g. with the menu when a screen hides its header buttons. */
+    public void setBackButtonAlpha(float alpha) {
+        if (backButtonAlpha == alpha) return;
+        backButtonAlpha = alpha;
+        if (hasBackButton()) {
+            backButton.setVisibility(alpha > 0 ? VISIBLE : INVISIBLE);
+            backButton.setAlpha(alpha);
+            invalidate();
+        }
+    }
+
     public void setBackButtonContentDescription(CharSequence description) {
         backButton.setContentDescription(description);
     }
@@ -1994,8 +2007,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             searchLayout.setTranslationX(Math.max(0, menuPillRect.left - getSearchPillLeft()));
         }
         if (hasBackButton()) {
-            backButton.setVisibility(VISIBLE);
-            backButton.setAlpha(1f);
+            backButton.setVisibility(backButtonAlpha > 0 ? VISIBLE : INVISIBLE);
+            backButton.setAlpha(backButtonAlpha);
             backButton.setScaleX(1f);
             backButton.setScaleY(1f);
         } else {

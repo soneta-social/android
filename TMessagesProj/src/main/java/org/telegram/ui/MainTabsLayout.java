@@ -272,7 +272,7 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
     /* [SONETA-TABBAR] Folded into a circle (as Soneta for iOS does, after iOS 26's minimize on scroll) */
 
     /**
-     * 0 whole, 1 folded: the glass shrinks from the far end into a circle at the leading end, the selected tab slides
+     * 0 whole, 1 folded: the glass shrinks from the leading end into a circle at the trailing end, the selected tab slides
      * into it (its title fading, its icon coming to the middle), the others fade and shrink under the closing glass.
      */
     private float minimizeFactor;
@@ -342,20 +342,23 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
         invalidate();
     }
 
-    /** The glass as it folds: from the whole bar to the circle at the leading end (the circle is the bar's height). */
+    /**
+     * The glass as it folds: from the whole bar to the circle at the trailing end (the circle is the bar's height),
+     * away from the posts' side, where the channels' bubbles stand.
+     */
     private void getMinimizedBounds(Rect rect) {
         final int w = getWidth(), h = getHeight();
         final float f = minimizeFactor;
         if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
-            rect.set(Math.round(lerp(0, Math.max(0, w - h), f)), 0, w, h);
-        } else {
             rect.set(0, 0, Math.round(lerp(w, Math.min(w, h), f)), h);
+        } else {
+            rect.set(Math.round(lerp(0, Math.max(0, w - h), f)), 0, w, h);
         }
     }
 
     /** The middle of the circle the bar folds into, in this view's coordinates. */
     private float minimizedCenterX() {
-        return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - getHeight() / 2f : getHeight() / 2f;
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getHeight() / 2f : getWidth() - getHeight() / 2f;
     }
 
     /** Whether ({@code x}, {@code y}) is on the folded bar's circle. */
