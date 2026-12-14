@@ -8,6 +8,9 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -266,6 +269,166 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
 
 
+    /* [SONETA-TABBAR] Folded into a circle (as Soneta for iOS does, after iOS 26's minimize on scroll) */
+
+    /**
+     * 0 whole, 1 folded: the glass shrinks from the far end into a circle at the leading end, the selected tab slides
+     * into it (its title fading, its icon coming to the middle), the others fade and shrink under the closing glass.
+     */
+    private float minimizeFactor;
+    private boolean minimized;
+    private Runnable onMinimizedTap;
+    private boolean minimizedTouch;
+    private final Rect minimizedBounds = new Rect();
+    private final RectF minimizedClip = new RectF();
+    private final Path minimizedClipPath = new Path();
+
+    private final SpringAnimation minimizeSpring = new SpringAnimation(this, new FloatPropertyCompat<MainTabsLayout>("minimize") {
+        @Override
+        public float getValue(MainTabsLayout object) {
+            return object.minimizeFactor * 1000f;
+        }
+
+        @Override
+        public void setValue(MainTabsLayout object, float value) {
+            object.setMinimizeFactor(value / 1000f);
+        }
+    });
+
+    {
+        // iOS's 0.4 s spring: (2π / 0.4)² for its stiffness.
+        minimizeSpring.setSpring(new SpringForce(0f).setStiffness(250f).setDampingRatio(0.86f));
+        minimizeSpring.setMinimumVisibleChange(1f);
+    }
+
+    public boolean isMinimized() {
+        return minimized;
+    }
+
+    /** A tap on the circle: the bar's owner unfolds it (and tells the page). */
+    public void setOnMinimizedTap(Runnable onMinimizedTap) {
+        this.onMinimizedTap = onMinimizedTap;
+    }
+
+    public void setMinimized(boolean minimized, boolean animated) {
+        if (this.minimized == minimized) return;
+        this.minimized = minimized;
+        if (minimized) {
+            // a long press's selector does not fold with the bar
+            setSkipDrawSelector(false);
+        }
+        if (animated && isLaidOut() && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled())) {
+            minimizeSpring.animateToFinalPosition(minimized ? 1000f : 0f);
+        } else {
+            minimizeSpring.cancel();
+            setMinimizeFactor(minimized ? 1f : 0f);
+        }
+    }
+
+    private void setMinimizeFactor(float factor) {
+        if (minimizeFactor == factor) return;
+        minimizeFactor = factor;
+        final View selected = findSelectedTab();
+        final float clamped = Math.max(0f, Math.min(1f, factor));
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            final View child = getChildAt(a);
+            if (child instanceof GlassTabView) {
+                ((GlassTabView) child).setMinimizeFactor(child == selected ? clamped : 0f);
+                // the others fade out faster than the glass closes over them
+                child.setTransitionAlpha(child == selected ? 1f : 1f - Math.min(1f, clamped * 1.6f));
+            }
+        }
+        invalidateOutline();
+        invalidate();
+    }
+
+    /** The glass as it folds: from the whole bar to the circle at the leading end (the circle is the bar's height). */
+    private void getMinimizedBounds(Rect rect) {
+        final int w = getWidth(), h = getHeight();
+        final float f = minimizeFactor;
+        if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) {
+            rect.set(Math.round(lerp(0, Math.max(0, w - h), f)), 0, w, h);
+        } else {
+            rect.set(0, 0, Math.round(lerp(w, Math.min(w, h), f)), h);
+        }
+    }
+
+    /** The middle of the circle the bar folds into, in this view's coordinates. */
+    private float minimizedCenterX() {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - getHeight() / 2f : getHeight() / 2f;
+    }
+
+    /** Whether ({@code x}, {@code y}) is on the folded bar's circle. */
+    public boolean isInMinimizedCircle(float x, float y) {
+        final float r = getHeight() / 2f, dx = x - minimizedCenterX(), dy = y - getHeight() / 2f;
+        return dx * dx + dy * dy <= r * r;
+    }
+
+    @Override
+    public void draw(@NonNull Canvas canvas) {
+        final Drawable background = getBackground();
+        if (background != null && getWidth() > 0) {
+            if (minimizeFactor != 0f) {
+                getMinimizedBounds(minimizedBounds);
+            } else {
+                minimizedBounds.set(0, 0, getWidth(), getHeight());
+            }
+            if (!background.getBounds().equals(minimizedBounds)) {
+                background.setBounds(minimizedBounds);
+            }
+        }
+        super.draw(canvas);
+        // a new size sets the background to the whole view while drawing: the folded glass comes back on the next frame
+        if (background != null && minimizeFactor != 0f && !background.getBounds().equals(minimizedBounds)) {
+            invalidate();
+        }
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
+        if (minimizeFactor == 0f || !(child instanceof GlassTabView)) {
+            return super.drawChild(canvas, child, drawingTime);
+        }
+        final GlassTabView tab = (GlassTabView) child;
+        final float f = minimizeFactor;
+        if (tab.isTabSelected()) {
+            // slides into the circle
+            final float shift = minimizedCenterX() - (child.getX() + tab.getVisualWidth() / 2f);
+            canvas.save();
+            canvas.translate(shift * f, 0);
+            final boolean result = super.drawChild(canvas, child, drawingTime);
+            canvas.restore();
+            return result;
+        }
+        if (f >= 1f) {
+            return false;
+        }
+        final float s = lerp(1f, 0.7f, Math.min(1f, f));
+        canvas.save();
+        canvas.scale(s, s, child.getX() + tab.getVisualWidth() / 2f, child.getY() + child.getHeight() / 2f);
+        final boolean result = super.drawChild(canvas, child, drawingTime);
+        canvas.restore();
+        return result;
+    }
+
+    /** Folding, the tabs stay inside the glass: the closing glass swallows the ones it leaves. */
+    private boolean clipToMinimizedGlass(Canvas canvas) {
+        if (minimizeFactor == 0f || !(getBackground() instanceof BlurredBackgroundDrawable)) {
+            return false;
+        }
+        final Rect glass = ((BlurredBackgroundDrawable) getBackground()).getPaddedBounds();
+        if (glass.isEmpty()) {
+            return false;
+        }
+        minimizedClip.set(glass);
+        final float r = minimizedClip.height() / 2f;
+        minimizedClipPath.rewind();
+        minimizedClipPath.addRoundRect(minimizedClip, r, r, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(minimizedClipPath);
+        return true;
+    }
+
     public void setTabSelected(View tab, boolean animated) {
         for (int a = 0, N = getChildCount(); a < N; a++) {
             final View child = getChildAt(a);
@@ -331,7 +494,11 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
                     sHeight / 2f, sHeight / 2f, selectorPaint);
         }
 
+        final boolean clipped = clipToMinimizedGlass(canvas);
         super.dispatchDraw(canvas);
+        if (clipped) {
+            canvas.restore();
+        }
     }
 
 
@@ -616,6 +783,29 @@ public class MainTabsLayout extends AnimatedLinearLayout implements ItemOptions.
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
+        // [SONETA-TABBAR] Folded, the bar is its circle: a tap on it unfolds the bar, the rest of the strip is the page's.
+        if (minimized || minimizedTouch) {
+            final int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                minimizedTouch = minimized && isInMinimizedCircle(ev.getX(), ev.getY());
+                if (minimizedTouch) {
+                    animatorIsScaled.setValue(true, true);
+                }
+                return minimizedTouch;
+            }
+            if (!minimizedTouch) {
+                return false;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                minimizedTouch = false;
+                animatorIsScaled.setValue(false, true);
+                if (action == MotionEvent.ACTION_UP && minimized && isInMinimizedCircle(ev.getX(), ev.getY()) && onMinimizedTap != null) {
+                    performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    onMinimizedTap.run();
+                }
+            }
+            return true;
+        }
         clickHelper.onTouchEvent(this, ev);
         return super.dispatchTouchEvent(ev);
     }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [SONETA-TUNE] News's "Tune Your Feed" button: sparkles, drawn as news_compact is (1.66 strokes on 24dp). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10,5.6Q11.4,11.6 17.4,13Q11.4,14.4 10,20.4Q8.6,14.4 2.6,13Q8.6,11.6 10,5.6Z"
+        android:strokeWidth="1.66"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+    <path
+        android:pathData="M18.4,2.4Q19,5 21.6,5.6Q19,6.2 18.4,8.8Q17.8,6.2 15.2,5.6Q17.8,5 18.4,2.4Z"
+        android:fillColor="#FFFFFFFF" />
+</vector>

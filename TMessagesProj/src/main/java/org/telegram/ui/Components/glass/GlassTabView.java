@@ -120,6 +120,26 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         checkVisualWidth();
     }
 
+    /** The width the tab is drawn at (the tab bar's items animate their widths): its icon and text are centred in it. */
+    public float getVisualWidth() {
+        return hasVisualWidth ? visualWidth : getWidth();
+    }
+
+    /**
+     * [SONETA-TABBAR] How far the tab bar has folded into its circle around this (selected) tab, 0 to 1: the title
+     * fades, the icon comes down to the middle of the circle and the selection's pill goes.
+     */
+    private float minimizeFactor;
+
+    public void setMinimizeFactor(float factor) {
+        if (minimizeFactor == factor) return;
+        minimizeFactor = factor;
+        textView.setAlpha(1f - Math.min(1f, factor * 2f));
+        imageView.setTranslationY(dp(8) * factor);
+        if (backupImageView != null) backupImageView.setTranslationY(dp(8) * factor);
+        invalidate();
+    }
+
     private void checkVisualWidth() {
         if (hasVisualWidth) {
             final float offset = (visualWidth - getMeasuredWidth()) / 2f;
@@ -151,8 +171,8 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     protected void dispatchDraw(@NonNull Canvas canvas) {
         final float viewWidth = hasVisualWidth ? visualWidth : getWidth();
         final float selectedFactor = hasGestureSelectedOverride ? gestureSelectedOverride : isSelectedAnimator.getFloatValue();
-        if (selectedFactor > 0 && !skipDrawSelector) {
-            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor);
+        if (selectedFactor > 0 && !skipDrawSelector && minimizeFactor < 1f) {
+            final float alpha = AnimatorUtils.DECELERATE_INTERPOLATOR.getInterpolation(selectedFactor) * (1f - minimizeFactor);
 
             paintCounterBackground.setColor(Theme.multAlpha(colorSelected, 0.09f * alpha));
             tmpRectF.set(0, 0, viewWidth, getHeight());

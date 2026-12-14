@@ -59,6 +59,9 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.MessagesStorage;
 
 import org.telegram.messenger.Utilities;
+import org.telegram.messenger.NewsFeedMix;
+import org.telegram.messenger.NewsMarket;
+import org.telegram.messenger.NewsTabBarMinimize;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -106,6 +109,7 @@ import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 import org.telegram.ui.Components.ShareAlert;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NewsMarketCard;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.RecyclerAnimationScrollHelper;
 import org.telegram.ui.Components.ReactionsContainerLayout;
@@ -197,6 +201,19 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private String timedLink;
     private boolean wasSelected;
     private int lastSelectedPage = -1;
+    // [SONETA-TUNE] The header's sparkles and the menu they open: the feed's mix of topics (Soneta for iOS's panel).
+    private static final int TUNE = 2;
+    private SimpleActionBarMenuItem tuneItem;
+    private NewsTuning.Panel tunePanel;
+    /** Apply's reload of For you: told once the feed has reloaded. */
+    private Runnable tuneRefreshDone;
+    // [SONETA-MARKET] A cashtag query's market, and its card over the results.
+    private NewsMarketCard.Model marketModel;
+    private NewsMarketCard marketCard;
+    // [SONETA-TABBAR] The main tab bar folds into a circle as a feed scrolls down: how far each feed has scrolled.
+    private final NewsTabBarMinimize tabBarMinimize = new NewsTabBarMinimize(dp(24));
+    private final float[] scrollPositions = new float[2];
+    private boolean tabBarMinimized;
 
     private static class FeedState {
         final ArrayList<Object> items = new ArrayList<>();
@@ -311,6 +328,17 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         headerMenu = menu;
+        // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button.
+        tuneItem = menu.addItem(TUNE, R.drawable.news_tune);
+        tuneItem.setContentDescription(getString(R.string.NewsTune));
+        tunePanel = new NewsTuning.Panel(context, currentAccount, simpleActionBar.getMenuResourcesProvider());
+        tuneItem.addSubItem(tunePanel, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        tuneItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
+            @Override public void onShowSubMenu() {
+                bindTunePanel();
+            }
+            @Override public void onHideSubMenu() {}
+        });
         // One button in the corner island: it shows the mode a tap switches to.
         // [SONETA-BUBBLES] No compact / expanded switch: posts are chat bubbles.
         if (!BUBBLES) {
@@ -379,6 +407,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 prefetch(current);
                 if (current != lastSelectedPage) {
                     lastSelectedPage = current;
+                    resetTabBarMinimize(); // [SONETA-TABBAR] another feed starts with the bar whole
                     maybeRefreshOnOpen(current);
                     trackNewPostsSeen(current);
                     updateNewPostsPill(current, true);
@@ -523,6 +552,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         FeedState state = feeds[page];
         FeedList list = new FeedList(context, page, (items, adapter) -> {
             if (page == SEARCH && TextUtils.isEmpty(searchQuery)) return;
+            // [SONETA-MARKET] A cashtag's market card stands over its posts once its first candles are in.
+            final boolean marketShown = page == SEARCH && marketModel != null && marketModel.getStatus() == NewsMarketCard.Model.LOADED;
+            if (marketShown) {
+                if (marketCard == null) marketCard = new NewsMarketCard(context, resourceProvider);
+                marketCard.bind(marketModel);
+                UItem card = UItem.asCustom(marketCard);
+                card.hideDivider = true;
+                items.add(card);
+            }
+            final int marketItems = items.size();
             NewsAds.Queue adQueue = adQueue(page);
             int adDesign = adQueue == null ? NewsAds.DESIGN_OFF : NewsAds.getDesign();
             HashMap<String, NewsAds.Ad> adsAfter = new HashMap<>();
@@ -565,7 +604,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             } else if (state.error) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 items.add(UItem.asFullscreenCustom(state.emptyView, 0, true));
-            } else if (!state.loading && state.loaded && (items.isEmpty() || state.endReached && page != SEARCH)) {
+            } else if (page == SEARCH && items.size() == marketItems && marketModel != null && marketModel.getStatus() == NewsMarketCard.Model.LOADING) {
+                // [SONETA-MARKET] No posts for a cashtag: "nothing found" waits for its market, which may have a card.
+                items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
+            } else if (!state.loading && state.loaded && (items.size() == marketItems || state.endReached && page != SEARCH)) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 if (items.isEmpty()) {
                     items.add(UItem.asFullscreenCustom(state.emptyView, 0, true));
@@ -622,6 +664,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             @Override public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                 if (page != SEARCH) {
+                    scrollPositions[page] += dy;
+                    updateTabBarMinimize(page);
                     updateSearchField();
                     trackNewPostsSeen(page);
                     updateNewPostsPill(page, true);
@@ -690,6 +734,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void setSearching(boolean value) {
         if (searching == value) return;
         searching = value;
+        resetTabBarMinimize(); // [SONETA-TABBAR] the search's results do not fold the bar
         if (!value) search("");
         animateSearchField(value);
         updateNewPostsPill(0, true);
@@ -704,6 +749,21 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         searchField.setCloseButtonVisible(true);
         if (!searchField.editText.isFocused()) searchField.editText.requestFocus();
         AndroidUtilities.showKeyboard(searchField.editText);
+    }
+
+    /**
+     * [SONETA-MARKET] A hashtag or cashtag tapped in a post: News search with the tag as its query, without the keyboard
+     * (a cashtag's results start with its market card). With the search open, the query is replaced.
+     */
+    private void openSearch(String query) {
+        if (searchField == null || TextUtils.isEmpty(query) || getParentActivity() == null) return;
+        if (!searching) {
+            setSearching(true);
+            searchField.setCloseButtonVisible(true);
+        }
+        searchField.editText.setText(query);
+        searchField.editText.setSelection(searchField.editText.length());
+        AndroidUtilities.hideKeyboard(searchField.editText);
     }
 
     private void closeSearch() {
@@ -830,6 +890,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void search(String query) {
         if (query.equals(searchQuery)) return;
         searchQuery = query;
+        // [SONETA-MARKET] Another ticker (or none) drops the market at once; a new one loads with the debounced search.
+        if (marketModel != null && !marketModel.ticker.equals(NewsMarket.cashtagTicker(query))) stopMarket();
         FeedState state = feeds[SEARCH];
         if (searchRunnable != null) AndroidUtilities.cancelRunOnUIThread(searchRunnable);
         searchRunnable = null;
@@ -849,8 +911,39 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         if (TextUtils.isEmpty(query)) return;
         AndroidUtilities.runOnUIThread(searchRunnable = () -> {
             searchRunnable = null;
+            startMarket(query);
             loadFeed(SEARCH, true);
         }, 500);
+    }
+
+    /** [SONETA-MARKET] The market of a cashtag query: its card comes over the results once its first candles are in. */
+    private void startMarket(String query) {
+        if (destroyed || marketModel != null && marketModel.ticker.equals(NewsMarket.cashtagTicker(query))) return;
+        stopMarket();
+        NewsMarketCard.Model model = NewsMarketCard.Model.of(query);
+        if (model == null) return;
+        marketModel = model;
+        int[] shownStatus = {model.getStatus()};
+        model.updated = () -> {
+            if (destroyed || marketModel != model) return;
+            if (model.getStatus() == NewsMarketCard.Model.LOADED && marketCard != null) marketCard.bind(model);
+            // The list changes only when the card comes or goes (or "nothing found" stops waiting for it).
+            if (shownStatus[0] != model.getStatus()) {
+                shownStatus[0] = model.getStatus();
+                update(feeds[SEARCH]);
+                if (model.getStatus() == NewsMarketCard.Model.LOADED && feeds[SEARCH].list != null && feeds[SEARCH].list.layoutManager.findFirstVisibleItemPosition() <= 0) {
+                    feeds[SEARCH].list.scrollToPosition(0);
+                }
+            }
+        };
+        model.start();
+    }
+
+    private void stopMarket() {
+        if (marketModel == null) return;
+        marketModel.updated = null;
+        marketModel.stop();
+        marketModel = null;
     }
 
     @Override public boolean onBackPressed(boolean invoked) {
@@ -1038,6 +1131,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             else update(state);
             if (refresh && !state.error && state.list != null) state.list.scrollToPosition(0);
             if (cascade) cascade(state.list);
+            if (page == 0 && refresh) finishTuneRefresh(); // [SONETA-TUNE]
             if (refresh && state.refreshLayout != null) state.refreshLayout.setRefreshing(false);
             if (page == 1 && state.list != null) state.list.post(() -> markVisibleRead(state));
             if (page == 0) {
@@ -1081,6 +1175,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public void onParentTabAppear() {
         checkFontSize();
+        resetTabBarMinimize(); // [SONETA-TABBAR] the bar comes back whole
         // [NEWS-FIRST] News and Chats are swiped between: the feed stays exactly where it was (no cascade of its rows, no
         // interests block coming back) unless it loads something new.
         if (pager != null) {
@@ -1091,6 +1186,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     @Override public void onResume() {
         super.onResume();
         if (parentLayout == null || !parentLayout.isInPreviewMode()) hidePreviewBlur();
+        resetTabBarMinimize(); // [SONETA-TABBAR]
         checkFontSize();
         if (wasSelected && pager != null) {
             maybeRefreshOnOpen(pager.getCurrentPosition());
@@ -1232,6 +1328,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             updateInterestsButton(false);
             update(feeds[0]);
+            // [SONETA-TUNE] The menu opened before the topics came: its rows now.
+            if (tuneItem != null && tuneItem.isSubMenuShowing()) bindTunePanel();
         }));
         getConnectionsManager().bindRequestToGuid(id, classGuid);
     }
@@ -1381,6 +1479,115 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return forward || pager.getCurrentPosition() <= 0;
     }
 
+    /* [SONETA-TABBAR] The main tab bar folds into a circle as a feed scrolls down (as Soneta for iOS's) */
+
+    private void updateTabBarMinimize(int page) {
+        if (pager == null || page != pager.getCurrentPosition() || searching) return;
+        UniversalRecyclerView list = feeds[page].list;
+        if (list == null) return;
+        // Near the top the bar is always whole.
+        boolean nearTop = false;
+        if (list.layoutManager.findFirstVisibleItemPosition() <= 0) {
+            View first = list.layoutManager.findViewByPosition(0);
+            nearTop = first == null || list.getPaddingTop() - first.getTop() <= dp(80);
+        }
+        setTabBarMinimized(tabBarMinimize.update(scrollPositions[page], nearTop));
+    }
+
+    private void setTabBarMinimized(boolean minimized) {
+        if (tabBarMinimized == minimized) return;
+        tabBarMinimized = minimized;
+        if (getParentLayout() == null) return;
+        for (BaseFragment f : getParentLayout().getFragmentStack()) {
+            if (f instanceof MainTabsActivity) ((MainTabsActivity) f).setTabsMinimizedByTab(this, minimized);
+        }
+    }
+
+    /** The bar whole again (the page shown anew, another feed, the search): the next scroll down folds it again. */
+    private void resetTabBarMinimize() {
+        tabBarMinimize.reset();
+        if (tabBarMinimized) setTabBarMinimized(false);
+    }
+
+    @Override public void onParentTabBarExpanded() {
+        // The circle was tapped: the bar is whole, and folds again after the next scroll down.
+        tabBarMinimize.reset();
+        tabBarMinimized = false;
+    }
+
+    /* [SONETA-TUNE] Tune Your Feed */
+
+    /** The menu opens: the categories and the stored mix (or the saved categories, evenly). */
+    private void bindTunePanel() {
+        if (tunePanel == null || tunePanel.isWorking()) return;
+        if (categories.isEmpty()) loadCategories();
+        int[] ids = new int[categories.size()];
+        for (int i = 0; i < ids.length; i++) ids[i] = categories.get(i).id;
+        double[] shares = NewsFeedMix.startShares(ids, NewsFeedMix.load(currentAccount), savedCategories);
+        tunePanel.updateColors();
+        tunePanel.bind(new ArrayList<>(categories), shares, tuneActions);
+    }
+
+    private final NewsTuning.Actions tuneActions = new NewsTuning.Actions() {
+        @Override public void apply(int[] ids, double[] shares, Runnable done) {
+            applyFeedMix(ids, shares, done);
+        }
+
+        @Override public void ripple(float screenX, float screenY) {
+            // The checkmark's wave over the screen (Telegram's, as when stars land on a post), Android 13 and up.
+            if (SharedConfig.animationsEnabled()) LaunchActivity.makeRipple(screenX, screenY, 1.2f);
+        }
+
+        @Override public void close() {
+            if (tuneItem != null) tuneItem.closeSubMenu();
+        }
+    };
+
+    /**
+     * Apply: the mix is stored, the categories it turns on (5 % or more) are set and For you reloads from its top, under
+     * the panel's analysis. The work runs whoever watches: {@code done} only says when the feed has reloaded.
+     */
+    private void applyFeedMix(int[] ids, double[] shares, Runnable done) {
+        NewsFeedMix.save(currentAccount, ids, shares);
+        ArrayList<Integer> topics = NewsFeedMix.selectedTopics(ids, shares);
+        if (searching) closeSearch();
+        if (pager != null && pager.getCurrentPosition() != 0) pager.scrollToPosition(0);
+        if (feeds[0].list != null) feeds[0].list.scrollToPosition(0);
+        TL_feed.TL_feed_setInterestCategories req = new TL_feed.TL_feed_setInterestCategories();
+        req.category_ids.addAll(topics);
+        int id = getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (destroyed) {
+                done.run();
+                return;
+            }
+            if (response instanceof TLRPC.TL_boolTrue) {
+                savedCategories.clear();
+                savedCategories.addAll(topics);
+                selectedCategories.clear();
+                selectedCategories.addAll(topics);
+                categoriesSaved = true;
+                for (int i = feeds[0].items.size() - 1; i >= 0; i--) {
+                    if (feeds[0].items.get(i) instanceof TL_feed.TL_feedItemInterestCategories) feeds[0].items.remove(i);
+                }
+                updateInterestsButton(true);
+                // The feed reloads with them; the panel's checkmark waits for it.
+                if (tuneRefreshDone != null) tuneRefreshDone.run();
+                tuneRefreshDone = done;
+                loadFeed(0, true);
+            } else {
+                BulletinFactory.of(this).createErrorBulletin(getString(R.string.NewsInterestsError)).show();
+                done.run();
+            }
+        }));
+        getConnectionsManager().bindRequestToGuid(id, classGuid);
+    }
+
+    private void finishTuneRefresh() {
+        Runnable done = tuneRefreshDone;
+        tuneRefreshDone = null;
+        if (done != null) done.run();
+    }
+
     @Override public void onParentScrollToTop() {
         int page = searchResultsVisible ? SEARCH : pager != null ? pager.getCurrentPosition() : -1;
         if (page < 0 || feeds[page].list == null) return;
@@ -1513,6 +1720,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             LaunchActivity.instance.getRootAnimatedInsetsListener().unsubscribeFromWindowInsetsAnimation(this);
         }
         if (searchRunnable != null) AndroidUtilities.cancelRunOnUIThread(searchRunnable);
+        stopMarket(); // [SONETA-MARKET]
+        tuneRefreshDone = null;
         getNotificationCenter().removeObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().removeObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().removeObserver(this, NotificationCenter.didUpdateReactions); // [SONETA-REACTIONS]
@@ -2806,7 +3015,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
 
         // [NEWS-LINKS] Links open and long-press as in a chat; an open goes through onLink first (its telemetry, a mention).
-        private final NewsLinks links = new NewsLinks(NewsActivity.this, resourceProvider, this::onLink);
+        private final NewsLinks links = new NewsLinks(NewsActivity.this, resourceProvider, this::onLink).setTagOpener(NewsActivity.this::openSearch);
 
         @Override public void openLink(LinkSpanDrawable.LinksTextView body, MessageObject message, ArrayList<MessageObject> album, ClickableSpan span) {
             links.onClick(body, message, album, span);

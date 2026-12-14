@@ -12139,4 +12139,19 @@
     <string name="ProxyFallbackInfo">If Telegram cannot be reached directly, Soneta connects through a free public proxy and moves to another one when it stops working. Your messages stay encrypted; the proxy owner sees only your IP address and that you use Telegram.</string>
     <string name="ProxyFallbackLabel">auto</string>
     <string name="ProxyFallbackConnected">Telegram is unreachable directly, so Soneta connected through a public proxy.</string>
+    <!-- [SONETA-TUNE] News: Tune Your Feed -->
+    <string name="NewsTune">Tune Your Feed</string>
+    <string name="NewsTuneTitle">Tune Your Feed</string>
+    <string name="NewsTuneSubtitle">Telegram\'s feed takes a topic on or off: any share turns it on.</string>
+    <string name="NewsTuneLoading">Topics are still loading. Try again in a moment.</string>
+    <string name="NewsTuneApply">Apply</string>
+    <string name="NewsTunePreparing">Preparing your feed…</string>
+    <string name="NewsTuneReady">Your feed is ready</string>
+    <!-- [SONETA-MARKET] News: a cashtag's market card -->
+    <string name="NewsMarketPastDay">Past day</string>
+    <string name="NewsMarketPastWeek">Past week</string>
+    <string name="NewsMarketPastMonth">Past month</string>
+    <string name="NewsMarketPastYear">Past year</string>
+    <string name="NewsMarketLine">Line</string>
+    <string name="NewsMarketCandles">Candles</string>
 </resources>

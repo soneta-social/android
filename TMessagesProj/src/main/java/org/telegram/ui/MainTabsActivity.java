@@ -446,8 +446,25 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         contentView.addView(fadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
 
-        tabsViewWrapper = new FrameLayout(context);
+        tabsViewWrapper = new FrameLayout(context) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                // [SONETA-TABBAR] Folded into its circle, the bar leaves the rest of its strip to the page under it.
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && tabsView != null && tabsView.isMinimized()
+                        && !tabsView.isInMinimizedCircle(ev.getX() - tabsView.getX(), ev.getY() - tabsView.getY())) {
+                    return false;
+                }
+                return super.dispatchTouchEvent(ev);
+            }
+        };
         tabsViewWrapper.setOnClickListener(v -> {});
+        tabsView.setOnMinimizedTap(() -> {
+            tabsView.setMinimized(false, true);
+            final BaseFragment fragment = getCurrentVisibleFragment();
+            if (fragment instanceof TabFragmentDelegate) {
+                ((TabFragmentDelegate) fragment).onParentTabBarExpanded();
+            }
+        });
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
@@ -815,6 +832,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         if (tabsView != null) {
             final float position = viewPager.getPositionAnimated();
+            // [SONETA-TABBAR] leaving the page the bar was folded for unfolds it
+            if (tabsView.isMinimized() && Math.abs(position - minimizedPosition) > 0.02f) {
+                tabsView.setMinimized(false, true);
+            }
             setGestureSelectedOverride(position, isDragByGesture);
             if (isDragByGesture) {
                 selectTab(Math.round(position), true);
@@ -904,6 +925,27 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return null;
     }
 
+    /** [SONETA-TABBAR] The page the bar was folded for: another one unfolds it. */
+    private int minimizedPosition = -1;
+
+    /**
+     * [SONETA-TABBAR] A tab (News) folds the tab bar into a circle as its feed scrolls down and unfolds it as it scrolls
+     * back up, as Soneta for iOS does. Another page unfolds it.
+     */
+    public void setTabsMinimizedByTab(BaseFragment tab, boolean minimized) {
+        if (tabsView == null || viewPager == null) {
+            return;
+        }
+        if (minimized) {
+            // only the page on screen folds the bar, and not in the middle of a swipe
+            if (getCurrentVisibleFragment() != tab || viewPager.isManualScrolling() || Math.abs(viewPager.getPositionAnimated() - viewPager.getCurrentPosition()) > 0.01f) {
+                return;
+            }
+            minimizedPosition = viewPager.getCurrentPosition();
+        }
+        tabsView.setMinimized(minimized, true);
+    }
+
     /** [NEWS-PREVIEW] A tab (News) hides the tab bar while its preview stands over the blurred screen. */
     public void setTabsVisibleByTab(boolean visible) {
         animatorTabsVisible.setValue(visible, true);
@@ -918,6 +960,9 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     public GlassTabView[] tabs;
 
     public void selectTab(int position, boolean animated) {
+        if (tabsView != null && tabsView.isMinimized() && position != minimizedPosition) {
+            tabsView.setMinimized(false, animated);
+        }
         for (int a = 0; a < tabs.length; a++) {
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
@@ -946,6 +991,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
 
         default void onParentTabAppear() {
+
+        }
+
+        /** [SONETA-TABBAR] The folded tab bar was unfolded by a tap on its circle. */
+        default void onParentTabBarExpanded() {
 
         }
 
