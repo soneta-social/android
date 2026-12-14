@@ -17,7 +17,8 @@ configurations.all {
 
 dependencies {
     implementation project(':TMessagesProj')
-    implementation project(':TMessagesProj_Modules:extended')
+    // Soneta: both APKs update themselves from GitHub; Soneta Extended is added below, for one of them.
+    implementation project(':TMessagesProj_Modules:updater')
     implementation 'androidx.fragment:fragment:1.8.9'
     implementation 'androidx.core:core:1.16.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
@@ -103,16 +104,27 @@ android {
         manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
     }
 
-    flavorDimensions = ["minApi"]
+    // Soneta: the edition is the second dimension. One APK has Soneta Extended, the other does not;
+    // both are released together and each updates only from its own file (see RELEASING.md).
+    flavorDimensions = ["minApi", "edition"]
 
     productFlavors {
         afat {
+            dimension "minApi"
             ndk {
                 abiFilters "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
             }
             sourceSets.standalone {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_standalone.xml'
             }
+        }
+        extended {
+            dimension "edition"
+            manifestPlaceholders = [sonetaEdition: "extended"]
+        }
+        lite {
+            dimension "edition"
+            manifestPlaceholders = [sonetaEdition: "lite"]
         }
     }
 
@@ -148,11 +160,17 @@ android {
     }
 }
 
+// Only the Extended APK has Soneta Extended; CI checks that the Lite APK does not pull it in.
+dependencies {
+    extendedImplementation project(':TMessagesProj_Modules:extended')
+}
+
 // Version code digit by flavor and the variant filter are in TelegramBuildAppPlugin.
 telegramApp {
     apkName = "app.apk"
-    // The extended features' strings: LocaleController reads strings from the generated assets only.
-    stringModules = [':TMessagesProj_Modules:extended']
+    // The modules' strings: LocaleController reads strings from the generated assets only.
+    stringModules = [':TMessagesProj_Modules:updater']
+    flavorStringModules = [extended: [':TMessagesProj_Modules:extended']]
 }
 
 apply plugin: 'com.google.gms.google-services'

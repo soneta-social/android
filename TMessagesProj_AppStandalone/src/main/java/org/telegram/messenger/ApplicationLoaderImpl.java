@@ -15,10 +15,10 @@ import androidx.core.content.FileProvider;
 
 import org.json.JSONObject;
 import org.telegram.messenger.extended.ExtendedFeatures;
-import org.telegram.messenger.extended.ExtendedFeaturesImpl;
-import org.telegram.messenger.extended.SonetaUpdater;
-import org.telegram.messenger.extended.UpdateBar;
-import org.telegram.messenger.extended.UpdateSheet;
+import org.telegram.messenger.updater.SonetaUpdater;
+import org.telegram.messenger.updater.UpdateBar;
+import org.telegram.messenger.updater.UpdateSettingsActivity;
+import org.telegram.messenger.updater.UpdateSheet;
 import org.telegram.messenger.web.BuildConfig;
 import org.telegram.messenger.web.R;
 import org.telegram.tgnet.ConnectionsManager;
@@ -48,9 +48,10 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
         return true;
     }
 
+    // Soneta: Soneta Extended in the Extended APK, nothing in the Lite one (see EditionFeatures).
     @Override
     protected ExtendedFeatures onCreateExtendedFeatures() {
-        return new ExtendedFeaturesImpl();
+        return EditionFeatures.create();
     }
 
     @Override
@@ -172,6 +173,21 @@ public class ApplicationLoaderImpl extends ApplicationLoader {
     @Override
     public IUpdateLayout takeUpdateLayout(Activity activity, ViewGroup sideMenuContainer) {
         return new UpdateBar(activity, sideMenuContainer);
+    }
+
+    @Override
+    public CharSequence getUpdateSettingsTitle() {
+        return LocaleController.getString(app.soneta.updater.R.string.SonetaUpdates);
+    }
+
+    @Override
+    public CharSequence getUpdateSettingsSubtitle() {
+        return UpdateSettingsActivity.getSubtitle();
+    }
+
+    @Override
+    public BaseFragment createUpdateSettingsFragment() {
+        return new UpdateSettingsActivity();
     }
 
     @Override

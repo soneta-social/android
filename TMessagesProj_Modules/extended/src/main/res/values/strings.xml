@@ -68,14 +68,4 @@
     <string name="SonetaFilterHint">A word or a regular expression, such as casino|crypto.</string>
     <string name="SonetaKeepRemovedChats">Keep chats I was removed from</string>
     <string name="SonetaRemovedChatNotice">You were removed from this chat. Its history is kept on this device.</string>
-    <string name="SonetaUpdates">Updates</string>
-    <string name="SonetaAutoUpdateCheck">Check for updates automatically</string>
-    <string name="SonetaCheckForUpdates">Check for updates</string>
-    <string name="SonetaCheckingForUpdates">Checking for updates…</string>
-    <string name="SonetaUpdateTo">Update to %1$s</string>
-    <string name="SonetaUpdatesInfo">Soneta looks for new versions on its GitHub releases every few hours. Only GitHub sees the request; no account data is sent. An update installs only if it is signed with the same key as this app.</string>
-    <string name="SonetaUpdateCheckFailed">Couldn\'t check for updates. Try again later.</string>
-    <string name="SonetaUpdateDownloadFailed">Couldn\'t download the update. Try again later.</string>
-    <string name="SonetaUpdateNotVerified">The downloaded update did not pass verification and was deleted.</string>
-    <string name="SonetaUpdateOtherKey">The update is signed with another key than this app, so it can\'t replace it. Install it from soneta.co after removing this version.</string>
 </resources>

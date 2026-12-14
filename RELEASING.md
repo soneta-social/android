@@ -1,11 +1,19 @@
 # Releasing Soneta
 
-Soneta ships two builds, released separately:
+Soneta ships two standalone APKs, released together, and a Google Play bundle, released
+separately:
 
-| Build | Module | Tag | Workflow | Result |
+| Build | Module (variant) | Tag | Workflow | Result |
 |---|---|---|---|---|
-| Standalone APK, with the extended features | `TMessagesProj_AppStandalone` | `apk-vX.Y.Z` | `release-apk.yml` | A GitHub release with the APK and its SHA-256 |
-| Google Play bundle, without them | `TMessagesProj_App` | `play-vX.Y.Z` | `release-play.yml` | An AAB artifact; a draft on Play's internal track if a service account is set |
+| `Soneta.apk`, with Soneta Extended | `TMessagesProj_AppStandalone` (`afatExtendedStandalone`) | `apk-vX.Y.Z` | `release-apk.yml` | One GitHub release with both APKs and their SHA-256 |
+| `Soneta-Lite.apk`, without Soneta Extended | `TMessagesProj_AppStandalone` (`afatLiteStandalone`) | | | |
+| Google Play bundle, without Soneta Extended and the updater | `TMessagesProj_App` | `play-vX.Y.Z` | `release-play.yml` | An AAB artifact; a draft on Play's internal track if a service account is set |
+
+The two APKs are flavors of the `edition` dimension: `extended` depends on
+`TMessagesProj_Modules/extended`, `lite` does not, and both depend on `TMessagesProj_Modules/updater`.
+CI checks that the Lite APK has no Soneta Extended and that the store builds have neither module.
+They are the same app, `app.soneta.android.web` signed with the same key and with the same version
+code, so installing one over the other switches editions and keeps the user's chats and login.
 
 ## Versions
 
@@ -23,32 +31,40 @@ Soneta ships two builds, released separately:
 2. Tag the merge commit on `main` and push the tag:
 
    ```sh
-   git tag apk-v1.2.3 && git push origin apk-v1.2.3    # the APK
+   git tag apk-v1.2.3 && git push origin apk-v1.2.3    # both APKs
    git tag play-v1.2.3 && git push origin play-v1.2.3  # Google Play
    ```
 
-   A tag that does not match `SONETA_VERSION_NAME` fails the workflow. Each build may be released
-   on its own: the APK can get a fix that Google Play does not.
+   A tag that does not match `SONETA_VERSION_NAME` fails the workflow. The APKs and Google Play may
+   be released on their own: the APKs can get a fix that Google Play does not.
 3. For Google Play, roll the draft out in Play Console, or upload the AAB from the workflow's
    artifacts when there is no service account.
 
-The newest APK is always at
-<https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, which the download
-button on soneta.co is meant to use. Keep the file's name: a version in it would break the link.
+The newest APKs are always at
+
+- <https://github.com/soneta-social/android/releases/latest/download/Soneta.apk>, with Soneta Extended;
+- <https://github.com/soneta-social/android/releases/latest/download/Soneta-Lite.apk>, without it;
+
+which the download buttons on soneta.co are meant to use. Keep the files' names: a version in them
+would break the links, and the updaters look for them.
 
 ## In-app updates
 
-The APK updates itself from this repository's GitHub releases (`SonetaUpdater` in
-`TMessagesProj_Modules/extended`). Every few hours, and when the user taps *Check for updates* in
-Settings → Soneta Extended, it reads the releases, takes the newest one tagged `apk-vX.Y.Z` that is
-neither a draft nor a pre-release, and offers it when its version is higher than the installed one.
-It downloads `Soneta.apk` and installs it only if:
+Both APKs update themselves from this repository's GitHub releases (`SonetaUpdater` in
+`TMessagesProj_Modules/updater`). Every few hours, and when the user taps *Check for updates* in
+Settings → Updates, it reads the releases, takes the newest one tagged `apk-vX.Y.Z` that is
+neither a draft nor a pre-release and has its edition's APK, and offers it when its version is
+higher than the installed one. An APK knows its edition from the `app.soneta.edition` meta-data in
+its manifest, `extended` or `lite`, and downloads only its own file: `Soneta.apk` or
+`Soneta-Lite.apk`. It installs it only if:
 
-- its SHA-256 matches the digest GitHub shows for the asset, or else `Soneta.apk.sha256`;
-- it is `app.soneta.android` with the release's version code;
+- its SHA-256 matches the digest GitHub shows for the asset, or else the asset of the same name
+  with `.sha256` appended;
+- it is the installed app's package, with the release's version code and the same edition;
 - it is signed with the same key as the installed app.
 
-So a release must keep the tag pattern and the two asset names the workflow gives it. Release
+So a release must keep the tag pattern and the four asset names the workflow gives it.
+`Soneta.apk` stays the Extended APK: Soneta 1.1.0, which only had that edition, updates from it. Release
 notes appear in the update sheet: GitHub's generated notes are shown without pull request links and
 authors, and hand-written notes as they are. To hold an update back, publish it as a pre-release or
 a draft. To withdraw one, delete the release or mark it a pre-release; apps that have not installed

@@ -1,14 +1,16 @@
-package org.telegram.messenger.extended;
+package org.telegram.messenger.updater;
 
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.os.Build;
+import android.os.Bundle;
 
 import androidx.annotation.Nullable;
 
@@ -38,20 +40,22 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
 
-import app.soneta.extended.R;
+import app.soneta.updater.R;
 
 /**
- * Updates the standalone APK from its GitHub releases.
+ * Updates the standalone APKs from their GitHub releases.
  *
  * The stock standalone build asks Telegram's servers (help.getAppUpdate), which only know
  * Telegram's own APK. Instead this reads the releases of {@link #REPOSITORY}, takes the newest
- * apk-v* release (see {@link SonetaRelease}), downloads its Soneta.apk and installs it once the
- * file's SHA-256 matches the release and the APK is a newer Soneta signed with the installed
- * app's key. The core reaches it through ApplicationLoaderImpl's custom update hooks, which drive
- * LaunchActivity's update popup and the chat list's update bar.
+ * apk-v* release (see {@link SonetaRelease}), downloads the APK of this app's edition and installs
+ * it once the file's SHA-256 matches the release and the APK is a newer Soneta of the same edition
+ * signed with the installed app's key. The edition comes from the app.soneta.edition meta-data the
+ * build puts in the manifest, so an Extended APK never turns into a Lite one and back. The core
+ * reaches it through ApplicationLoaderImpl's custom update hooks, which drive LaunchActivity's
+ * update popup, the chat list's update bar and the Updates entry in Settings.
  *
- * Automatic checks happen at most every {@link #CHECK_INTERVAL} and can be turned off in Soneta's
- * settings; they send nothing but an anonymous request to api.github.com.
+ * Automatic checks happen at most every {@link #CHECK_INTERVAL} and can be turned off in
+ * Settings → Updates; they send nothing but an anonymous request to api.github.com.
  */
 public final class SonetaUpdater {
 
@@ -60,6 +64,10 @@ public final class SonetaUpdater {
     private static final long CHECK_INTERVAL = 6 * 60 * 60 * 1000L;
     private static final int TIMEOUT = 30_000;
     private static final String APK_MIME = "application/vnd.android.package-archive";
+    /** The manifest meta-data naming the APK's edition, set by TMessagesProj_AppStandalone's flavors. */
+    private static final String EDITION_META_DATA = "app.soneta.edition";
+    /** The edition whose APK was stored before there were editions: 1.1.0 only had Soneta Extended. */
+    private static final String LEGACY_APK_NAME = "Soneta.apk";
 
     public enum Result { UPDATE_AVAILABLE, UP_TO_DATE, FAILED }
 
@@ -79,6 +87,9 @@ public final class SonetaUpdater {
     }
 
     private final DispatchQueue queue = new DispatchQueue("SonetaUpdater");
+    /** This edition's APK in a release, or null if the build names no edition this knows. */
+    @Nullable
+    private final String apkName = SonetaRelease.apkName(edition(installedPackage(PackageManager.GET_META_DATA)));
 
     // Touched on the UI thread only.
     @Nullable
@@ -107,13 +118,42 @@ public final class SonetaUpdater {
         return ApplicationLoader.applicationContext.getSharedPreferences("soneta_updater", Context.MODE_PRIVATE);
     }
 
+    private static volatile Boolean autoCheck;
+
+    /** Whether to look for a newer APK by itself; the user's choice, on by default. */
+    public static boolean isAutoCheckEnabled() {
+        Boolean value = autoCheck;
+        if (value == null) {
+            // Before the editions the switch was in Soneta Extended's settings; keep what the user chose there.
+            final boolean legacy = ApplicationLoader.applicationContext.getSharedPreferences("soneta_extended", Context.MODE_PRIVATE)
+                .getBoolean("auto_update_check", true);
+            value = autoCheck = preferences().getBoolean("auto_check", legacy);
+        }
+        return value;
+    }
+
+    public static void setAutoCheckEnabled(boolean enabled) {
+        autoCheck = enabled;
+        preferences().edit().putBoolean("auto_check", enabled).apply();
+    }
+
+    /** The edition the package's meta-data names, or null. */
+    @Nullable
+    private static String edition(@Nullable PackageInfo info) {
+        final ApplicationInfo app = info == null ? null : info.applicationInfo;
+        final Bundle metaData = app == null ? null : app.metaData;
+        return metaData == null ? null : metaData.getString(EDITION_META_DATA);
+    }
+
     private void load() {
         final SharedPreferences prefs = preferences();
         lastCheck = prefs.getLong("last_check", 0);
         downloadedPath = prefs.getString("path", null);
         release = null;
         final String json = prefs.getString("release", null);
-        if (json != null) {
+        // A release found by the other edition, before the user installed this one over it, is
+        // not this edition's update: forget it, and the APK it may have downloaded.
+        if (json != null && apkName != null && apkName.equals(prefs.getString("apk_name", LEGACY_APK_NAME))) {
             try {
                 final JSONObject o = new JSONObject(json);
                 release = new SonetaRelease(o.getString("version"), o.getInt("version_code"), o.optString("changelog", null),
@@ -145,7 +185,9 @@ public final class SonetaUpdater {
         }
         if (release == null) {
             e.remove("release");
+            e.remove("apk_name");
         } else {
+            e.putString("apk_name", apkName);
             try {
                 final JSONObject o = new JSONObject();
                 o.put("version", release.version);
@@ -166,7 +208,7 @@ public final class SonetaUpdater {
 
     /** Whether to check by itself; debug builds, signed with another key, never do. */
     public static boolean checksAutomatically() {
-        return ExtendedSettings.autoUpdateCheck.get() && !BuildVars.DEBUG_VERSION;
+        return isAutoCheckEnabled() && !BuildVars.DEBUG_VERSION;
     }
 
     /** The installed version code without the ABI digit. */
@@ -209,6 +251,14 @@ public final class SonetaUpdater {
             }
             return;
         }
+        final String apkName = this.apkName;
+        if (apkName == null) {
+            FileLog.e("Soneta: this build names no edition to update");
+            if (done != null) {
+                done.run(Result.FAILED);
+            }
+            return;
+        }
         checking = true;
         if (done != null) {
             checkCallbacks.add(done);
@@ -218,7 +268,7 @@ public final class SonetaUpdater {
             SonetaRelease newest = null;
             Exception error = null;
             try {
-                newest = SonetaRelease.newest(new String(get(RELEASES_URL, userAgent), StandardCharsets.UTF_8));
+                newest = SonetaRelease.newest(new String(get(RELEASES_URL, userAgent), StandardCharsets.UTF_8), apkName);
             } catch (Exception e) {
                 error = e;
             }
@@ -359,7 +409,7 @@ public final class SonetaUpdater {
     public void install(Activity activity) {
         final File file = getDownloadedFile();
         if (file != null && activity != null) {
-            AndroidUtilities.openForView(file, SonetaRelease.APK_NAME, APK_MIME, activity, null, false);
+            AndroidUtilities.openForView(file, apkName, APK_MIME, activity, null, false);
         }
     }
 
@@ -461,17 +511,24 @@ public final class SonetaUpdater {
         return apk;
     }
 
-    /** Checks that the APK is a newer build of this app, signed with the installed app's key. */
-    private static void verifyPackage(File file, SonetaRelease target) throws VerificationException {
+    /**
+     * Checks that the APK is a newer build of this app and edition, signed with the installed app's
+     * key.
+     */
+    private void verifyPackage(File file, SonetaRelease target) throws VerificationException {
         final Context context = ApplicationLoader.applicationContext;
         final PackageManager pm = context.getPackageManager();
         final int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-        final PackageInfo archive = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+        final PackageInfo archive = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags | PackageManager.GET_META_DATA);
         if (archive == null) {
             throw new VerificationException("not an APK", R.string.SonetaUpdateNotVerified);
         }
         if (!context.getPackageName().equals(archive.packageName)) {
             throw new VerificationException("package " + archive.packageName, R.string.SonetaUpdateNotVerified);
+        }
+        final String archiveEdition = edition(archive);
+        if (apkName == null || !apkName.equals(SonetaRelease.apkName(archiveEdition))) {
+            throw new VerificationException("edition " + archiveEdition, R.string.SonetaUpdateNotVerified);
         }
         if (archive.versionCode / 10 != target.versionCode || archive.versionCode / 10 <= currentVersionCode()) {
             throw new VerificationException("version code " + archive.versionCode, R.string.SonetaUpdateNotVerified);

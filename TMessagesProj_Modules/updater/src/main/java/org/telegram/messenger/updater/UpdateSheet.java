@@ -1,4 +1,4 @@
-package org.telegram.messenger.extended;
+package org.telegram.messenger.updater;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 

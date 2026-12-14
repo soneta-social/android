@@ -754,4 +754,16 @@ public class ApplicationLoader extends Application {
     public File getDownloadedUpdateFile() {
         return null;
     }
+
+    // Soneta: Settings' entry for the standalone APKs' own updates. Null, and no entry, where a
+    // store updates the app.
+    public CharSequence getUpdateSettingsTitle() {
+        return null;
+    }
+    public CharSequence getUpdateSettingsSubtitle() {
+        return null;
+    }
+    public BaseFragment createUpdateSettingsFragment() {
+        return null;
+    }
 }

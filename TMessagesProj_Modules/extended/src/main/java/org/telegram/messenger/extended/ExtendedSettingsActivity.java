@@ -1,12 +1,10 @@
 package org.telegram.messenger.extended;
 
-import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.view.View;
 
-import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -41,10 +39,6 @@ public class ExtendedSettingsActivity extends UniversalFragment {
     private static final int ID_HIDE_STORIES = 20;
     private static final int ID_MESSAGE_SECONDS = 21;
     private static final int ID_HIDE_PREMIUM = 22;
-    private static final int ID_AUTO_UPDATE_CHECK = 23;
-    private static final int ID_CHECK_FOR_UPDATES = 24;
-
-    private boolean checkingForUpdates;
 
     @Override
     protected boolean useSimpleActionBar() {
@@ -122,42 +116,6 @@ public class ExtendedSettingsActivity extends UniversalFragment {
         items.add(UItem.asCheck(ID_HIDE_PREMIUM, getString(R.string.SonetaHidePremium)).setChecked(ExtendedSettings.hidePremium.get()));
         items.add(UItem.asCheck(ID_SHOW_IDS, getString(R.string.SonetaShowIds)).setChecked(ExtendedSettings.showIds.get()));
         items.add(UItem.asShadow(getString(R.string.SonetaShowIdsInfo)));
-
-        final SonetaRelease release = SonetaUpdater.getInstance().getRelease();
-        items.add(UItem.asHeader(getString(R.string.SonetaUpdates)));
-        items.add(UItem.asCheck(ID_AUTO_UPDATE_CHECK, getString(R.string.SonetaAutoUpdateCheck)).setChecked(ExtendedSettings.autoUpdateCheck.get()));
-        if (release != null) {
-            items.add(UItem.asButton(ID_CHECK_FOR_UPDATES, formatString(R.string.SonetaUpdateTo, release.version), SonetaUpdater.currentVersionName()));
-        } else {
-            items.add(UItem.asButton(ID_CHECK_FOR_UPDATES, getString(checkingForUpdates ? R.string.SonetaCheckingForUpdates : R.string.SonetaCheckForUpdates), SonetaUpdater.currentVersionName()));
-        }
-        items.add(UItem.asShadow(getString(R.string.SonetaUpdatesInfo)));
-    }
-
-    private void checkForUpdates() {
-        final SonetaUpdater updater = SonetaUpdater.getInstance();
-        if (updater.getRelease() != null) {
-            UpdateSheet.show(getParentActivity());
-            return;
-        }
-        if (checkingForUpdates) {
-            return;
-        }
-        checkingForUpdates = true;
-        listView.adapter.update(true);
-        updater.checkForUpdate(true, result -> {
-            checkingForUpdates = false;
-            if (listView != null) {
-                listView.adapter.update(true);
-            }
-            if (result == SonetaUpdater.Result.UPDATE_AVAILABLE) {
-                UpdateSheet.show(getParentActivity());
-            } else if (result == SonetaUpdater.Result.UP_TO_DATE) {
-                BulletinFactory.of(this).createSimpleBulletin(org.telegram.messenger.R.raw.chats_infotip, getString(org.telegram.messenger.R.string.YourVersionIsLatest)).show();
-            } else {
-                BulletinFactory.of(this).createErrorBulletin(getString(R.string.SonetaUpdateCheckFailed)).show();
-            }
-        });
     }
 
     @Override
@@ -235,12 +193,6 @@ public class ExtendedSettingsActivity extends UniversalFragment {
             case ID_STREAMER_MODE:
                 ExtendedSettings.streamerMode.toggle();
                 break;
-            case ID_AUTO_UPDATE_CHECK:
-                ExtendedSettings.autoUpdateCheck.toggle();
-                break;
-            case ID_CHECK_FOR_UPDATES:
-                checkForUpdates();
-                return;
             case ID_DELETED_MESSAGES:
                 presentFragment(new DeletedMessagesActivity());
                 return;

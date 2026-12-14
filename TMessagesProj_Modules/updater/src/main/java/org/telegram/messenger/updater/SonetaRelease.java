@@ -1,4 +1,4 @@
-package org.telegram.messenger.extended;
+package org.telegram.messenger.updater;
 
 import androidx.annotation.Nullable;
 
@@ -10,18 +10,21 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * A release of the standalone APK on GitHub, as SonetaUpdater reads it from the releases API.
+ * A release of the standalone APKs on GitHub, as SonetaUpdater reads it from the releases API.
  *
  * Only releases tagged apk-vMAJOR.MINOR.PATCH count (see RELEASING.md): Google Play builds and
- * anything else on the same repository are skipped, and so are drafts and pre-releases. The APK
- * is the asset named Soneta.apk; its SHA-256 comes from the digest GitHub computes for the asset,
- * or else from the Soneta.apk.sha256 asset the release workflow publishes next to it.
+ * anything else on the same repository are skipped, and so are drafts and pre-releases. Each
+ * release carries one APK per edition, and an edition only ever takes its own (see apkName); its
+ * SHA-256 comes from the digest GitHub computes for the asset, or else from the asset of the same
+ * name with ".sha256" appended that the release workflow publishes next to it.
  */
 public final class SonetaRelease {
 
     public static final String TAG_PREFIX = "apk-v";
-    public static final String APK_NAME = "Soneta.apk";
-    public static final String SHA256_NAME = "Soneta.apk.sha256";
+    /** The edition with Soneta Extended, as the APK's app.soneta.edition meta-data names it. */
+    public static final String EDITION_EXTENDED = "extended";
+    /** The edition without Soneta Extended. */
+    public static final String EDITION_LITE = "lite";
 
     private static final Pattern VERSION = Pattern.compile("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$");
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
@@ -57,6 +60,21 @@ public final class SonetaRelease {
     }
 
     /**
+     * The name of the edition's APK in a release, or null for an edition this updater does not
+     * know. The Extended APK keeps the name it had before there were editions: Soneta 1.1.0, which
+     * only knows that name, updates to it, and so does the download link on soneta.co.
+     */
+    @Nullable
+    public static String apkName(@Nullable String edition) {
+        if (EDITION_EXTENDED.equals(edition)) {
+            return "Soneta.apk";
+        } else if (EDITION_LITE.equals(edition)) {
+            return "Soneta-Lite.apk";
+        }
+        return null;
+    }
+
+    /**
      * The version code of a MAJOR.MINOR.PATCH version, as the root build.gradle computes it, or 0
      * for anything else.
      */
@@ -75,13 +93,16 @@ public final class SonetaRelease {
         return major * 1_000_000 + Integer.parseInt(m.group(2)) * 1_000 + Integer.parseInt(m.group(3));
     }
 
-    /** The newest APK release in the JSON array of GET /repos/{owner}/{repo}/releases, or null. */
+    /**
+     * The newest release with the APK named apkName in the JSON array of
+     * GET /repos/{owner}/{repo}/releases, or null.
+     */
     @Nullable
-    public static SonetaRelease newest(String releasesJson) throws Exception {
+    public static SonetaRelease newest(String releasesJson, String apkName) throws Exception {
         final JSONArray releases = new JSONArray(releasesJson);
         SonetaRelease newest = null;
         for (int i = 0; i < releases.length(); i++) {
-            final SonetaRelease release = parse(releases.optJSONObject(i));
+            final SonetaRelease release = parse(releases.optJSONObject(i), apkName);
             if (release != null && (newest == null || release.versionCode > newest.versionCode)) {
                 newest = release;
             }
@@ -90,7 +111,7 @@ public final class SonetaRelease {
     }
 
     @Nullable
-    static SonetaRelease parse(@Nullable JSONObject json) {
+    static SonetaRelease parse(@Nullable JSONObject json, String apkName) {
         if (json == null || json.optBoolean("draft") || json.optBoolean("prerelease")) {
             return null;
         }
@@ -107,6 +128,7 @@ public final class SonetaRelease {
         if (assets == null) {
             return null;
         }
+        final String sha256Name = apkName + ".sha256";
         String apkUrl = null;
         long apkSize = 0;
         String sha256 = null;
@@ -118,11 +140,11 @@ public final class SonetaRelease {
             }
             final String name = asset.optString("name");
             final String url = asset.optString("browser_download_url", null);
-            if (APK_NAME.equals(name)) {
+            if (apkName.equals(name)) {
                 apkUrl = url;
                 apkSize = asset.optLong("size");
                 sha256 = parseDigest(asset.optString("digest", null));
-            } else if (SHA256_NAME.equals(name)) {
+            } else if (sha256Name.equals(name)) {
                 sha256Url = url;
             }
         }

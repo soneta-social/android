@@ -1,0 +1,37 @@
+// The standalone APKs' updates from Soneta's GitHub releases (see SonetaUpdater).
+// Only TMessagesProj_AppStandalone may depend on this module: Google Play does not let an app it
+// distributes update itself, and CI checks that the store builds do not pull it in.
+apply plugin: 'com.android.library'
+
+android {
+    namespace 'app.soneta.updater'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 23
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+repositories {
+    google()
+    mavenCentral()
+}
+
+dependencies {
+    implementation project(':TMessagesProj')
+    // The core's list views extend androidx.core classes, and the core does not expose them.
+    implementation 'androidx.core:core:1.16.0'
+
+    testImplementation 'junit:junit:4.13.2'
+    // android.jar's org.json is a stub in unit tests; this is the real one.
+    testImplementation 'org.json:json:20240303'
+}
