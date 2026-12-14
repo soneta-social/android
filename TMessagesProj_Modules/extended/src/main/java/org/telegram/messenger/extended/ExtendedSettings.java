@@ -25,8 +25,6 @@ public final class ExtendedSettings {
     public static final Setting showIds = new Setting("show_ids", true);
     public static final Setting hideBlocked = new Setting("hide_blocked", false);
     public static final Setting filtersEnabled = new Setting("filters_enabled", true);
-    /** Whether to look for a newer APK on GitHub by itself (see SonetaUpdater). */
-    public static final Setting autoUpdateCheck = new Setting("auto_update_check", true);
     /** Chats where ghost mode is off, as a JSON array of "userId:dialogId" keys. */
     public static final TextSetting ghostExceptions = new TextSetting("ghost_exceptions");
     /** The filters' regular expressions, as a JSON array. */

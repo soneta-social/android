@@ -1,4 +1,4 @@
-package org.telegram.messenger.extended;
+package org.telegram.messenger.updater;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
@@ -12,16 +12,23 @@ public class SonetaReleaseTest {
 
     private static final String HASH = "8e5e7169c73edab7e51e9f82fc0177f8e4508d478ead8e43a1d9c11a49b60013";
 
+    private static final String EXTENDED_HASH = "1f4dcd5c1b0ef2a1f7c3ab0a3f8d0fbbb0f1cf3c25f1be6c3c4b7b1d57b6c0de";
+    private static final String APK = SonetaRelease.apkName(SonetaRelease.EDITION_STANDARD);
+
+    private static JSONObject asset(String tag, String name, long size, String hash) throws Exception {
+        final JSONObject apk = new JSONObject()
+            .put("name", name)
+            .put("size", size)
+            .put("browser_download_url", "https://github.com/soneta-social/android/releases/download/" + tag + "/" + name);
+        if (hash != null) {
+            apk.put("digest", "sha256:" + hash);
+        }
+        return apk;
+    }
+
     private static JSONObject release(String tag, boolean withDigest, boolean withShaFile) throws Exception {
         final JSONArray assets = new JSONArray();
-        final JSONObject apk = new JSONObject()
-            .put("name", "Soneta.apk")
-            .put("size", 97241437L)
-            .put("browser_download_url", "https://github.com/soneta-social/android/releases/download/" + tag + "/Soneta.apk");
-        if (withDigest) {
-            apk.put("digest", "sha256:" + HASH);
-        }
-        assets.put(apk);
+        assets.put(asset(tag, "Soneta.apk", 97241437L, withDigest ? HASH : null));
         if (withShaFile) {
             assets.put(new JSONObject()
                 .put("name", "Soneta.apk.sha256")
@@ -57,7 +64,7 @@ public class SonetaReleaseTest {
             .put(release("apk-v1.2.0", true, true).put("draft", true))
             .put(release("apk-v1.3.0", true, true).put("prerelease", true))
             .put(release("apk-v1.0.0", true, true));
-        final SonetaRelease newest = SonetaRelease.newest(releases.toString());
+        final SonetaRelease newest = SonetaRelease.newest(releases.toString(), APK);
         assertNotNull(newest);
         assertEquals("1.10.0", newest.version);
         assertEquals(1_010_000, newest.versionCode);
@@ -68,17 +75,51 @@ public class SonetaReleaseTest {
 
     @Test
     public void noApkReleaseMeansNoUpdate() throws Exception {
-        assertNull(SonetaRelease.newest("[]"));
-        assertNull(SonetaRelease.newest(new JSONArray().put(release("play-v1.1.0", true, true)).toString()));
+        assertNull(SonetaRelease.newest("[]", APK));
+        assertNull(SonetaRelease.newest(new JSONArray().put(release("play-v1.1.0", true, true)).toString(), APK));
         final JSONObject noApk = release("apk-v1.1.0", true, true).put("assets", new JSONArray());
-        assertNull(SonetaRelease.newest(new JSONArray().put(noApk).toString()));
+        assertNull(SonetaRelease.newest(new JSONArray().put(noApk).toString(), APK));
+    }
+
+    @Test
+    public void eachEditionTakesItsOwnApk() throws Exception {
+        assertEquals("Soneta.apk", SonetaRelease.apkName(SonetaRelease.EDITION_STANDARD));
+        assertEquals("Soneta-Extended.apk", SonetaRelease.apkName(SonetaRelease.EDITION_EXTENDED));
+        assertNull(SonetaRelease.apkName(null));
+        assertNull(SonetaRelease.apkName("Extended"));
+
+        final String extended = SonetaRelease.apkName(SonetaRelease.EDITION_EXTENDED);
+        final JSONObject both = release("apk-v1.2.0", true, true);
+        both.getJSONArray("assets")
+            .put(asset("apk-v1.2.0", extended, 98000000L, EXTENDED_HASH))
+            .put(new JSONObject()
+                .put("name", extended + ".sha256")
+                .put("browser_download_url", "https://github.com/soneta-social/android/releases/download/apk-v1.2.0/" + extended + ".sha256"));
+
+        final SonetaRelease standardRelease = SonetaRelease.parse(both, APK);
+        assertNotNull(standardRelease);
+        assertEquals("https://github.com/soneta-social/android/releases/download/apk-v1.2.0/Soneta.apk", standardRelease.apkUrl);
+        assertEquals(HASH, standardRelease.sha256);
+        assertEquals("https://github.com/soneta-social/android/releases/download/apk-v1.2.0/Soneta.apk.sha256", standardRelease.sha256Url);
+
+        final SonetaRelease extendedRelease = SonetaRelease.parse(both, extended);
+        assertNotNull(extendedRelease);
+        assertEquals("https://github.com/soneta-social/android/releases/download/apk-v1.2.0/Soneta-Extended.apk", extendedRelease.apkUrl);
+        assertEquals(EXTENDED_HASH, extendedRelease.sha256);
+        assertEquals(98000000L, extendedRelease.apkSize);
+        assertEquals("https://github.com/soneta-social/android/releases/download/apk-v1.2.0/Soneta-Extended.apk.sha256", extendedRelease.sha256Url);
+
+        // A release with Soneta.apk only, as 1.1.0 and older are: the Extended APK skips it.
+        final JSONArray releases = new JSONArray().put(release("apk-v1.3.0", true, true)).put(both);
+        assertEquals("1.2.0", SonetaRelease.newest(releases.toString(), extended).version);
+        assertEquals("1.3.0", SonetaRelease.newest(releases.toString(), APK).version);
     }
 
     @Test
     public void needsAWayToVerifyTheApk() throws Exception {
-        assertNull(SonetaRelease.parse(release("apk-v1.1.0", false, false)));
+        assertNull(SonetaRelease.parse(release("apk-v1.1.0", false, false), APK));
 
-        final SonetaRelease fromFile = SonetaRelease.parse(release("apk-v1.1.0", false, true));
+        final SonetaRelease fromFile = SonetaRelease.parse(release("apk-v1.1.0", false, true), APK);
         assertNotNull(fromFile);
         assertNull(fromFile.sha256);
         assertEquals("https://github.com/soneta-social/android/releases/download/apk-v1.1.0/Soneta.apk.sha256", fromFile.sha256Url);
@@ -88,7 +129,7 @@ public class SonetaReleaseTest {
     public void refusesPlainHttp() throws Exception {
         final JSONObject json = release("apk-v1.1.0", true, false);
         json.getJSONArray("assets").getJSONObject(0).put("browser_download_url", "http://example.com/Soneta.apk");
-        assertNull(SonetaRelease.parse(json));
+        assertNull(SonetaRelease.parse(json, APK));
     }
 
     @Test

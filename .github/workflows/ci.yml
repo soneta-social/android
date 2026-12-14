@@ -10,8 +10,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The Google Play builds must not contain the standalone APK's extended features.
-  store-builds-are-clean:
+  # Each build has only the modules it may have: Soneta Extended is in the Extended APK only, and
+  # the updater in the two standalone APKs only, since Google Play forbids apps to update themselves.
+  builds-are-clean:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,16 +23,34 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Fail if a store build depends on the extended module
+      - name: Fail if a build depends on a module it must not have
         run: |
-          for module in TMessagesProj_App TMessagesProj_AppHuawei; do
-            ./gradlew -q ":$module:dependencies" --configuration afatReleaseRuntimeClasspath > "deps-$module.txt"
-            if ! grep -q "project ':TMessagesProj'" "deps-$module.txt"; then
-              echo "::error::No afatReleaseRuntimeClasspath dependency tree for $module; update this check."
+          # deps MODULE CONFIGURATION: writes the dependency tree to deps.txt; fails if there is none.
+          deps() {
+            ./gradlew -q ":$1:dependencies" --configuration "$2" > deps.txt
+            if ! grep -q "project ':TMessagesProj'" deps.txt; then
+              echo "::error::No $2 dependency tree for $1; update this check."
               exit 1
             fi
-            if grep -q "TMessagesProj_Modules:extended" "deps-$module.txt"; then
-              echo "::error::$module depends on :TMessagesProj_Modules:extended; only TMessagesProj_AppStandalone may."
+          }
+          for module in TMessagesProj_App TMessagesProj_AppHuawei; do
+            deps "$module" afatReleaseRuntimeClasspath
+            for forbidden in extended updater; do
+              if grep -q "TMessagesProj_Modules:$forbidden" deps.txt; then
+                echo "::error::$module depends on :TMessagesProj_Modules:$forbidden; only the standalone APKs may."
+                exit 1
+              fi
+            done
+          done
+          deps TMessagesProj_AppStandalone afatStandardStandaloneRuntimeClasspath
+          if grep -q "TMessagesProj_Modules:extended" deps.txt; then
+            echo "::error::The standard APK depends on :TMessagesProj_Modules:extended; only the Extended APK may."
+            exit 1
+          fi
+          for edition in Standard Extended; do
+            deps TMessagesProj_AppStandalone "afat${edition}StandaloneRuntimeClasspath"
+            if ! grep -q "TMessagesProj_Modules:updater" deps.txt; then
+              echo "::error::The $edition APK lost :TMessagesProj_Modules:updater and could not update itself."
               exit 1
             fi
           done
@@ -44,9 +63,11 @@ jobs:
       matrix:
         include:
           - name: play
-            module: TMessagesProj_App
-          - name: standalone
-            module: TMessagesProj_AppStandalone
+            task: ":TMessagesProj_App:compileAfatDebugJavaWithJavac"
+          - name: standard
+            task: ":TMessagesProj_AppStandalone:compileAfatStandardDebugJavaWithJavac"
+          - name: extended
+            task: ":TMessagesProj_AppStandalone:compileAfatExtendedDebugJavaWithJavac"
     name: compile (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
@@ -58,10 +79,10 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile
-        run: ./gradlew ":${{ matrix.module }}:compileAfatDebugJavaWithJavac"
-      - name: Run the extended module's unit tests
-        if: matrix.name == 'standalone'
-        run: ./gradlew :TMessagesProj_Modules:extended:testDebugUnitTest
+        run: ./gradlew "${{ matrix.task }}"
+      - name: Run the updater's unit tests
+        if: matrix.name == 'standard'
+        run: ./gradlew :TMessagesProj_Modules:updater:testDebugUnitTest
       - name: Run the main module's unit tests
         if: matrix.name == 'play'
         run: ./gradlew :TMessagesProj:testDebugUnitTest

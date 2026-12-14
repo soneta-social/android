@@ -813,6 +813,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (extendedFeatures.isAvailable()) {
             items.add(SettingCell.Factory.of(28, IconBackgroundColors.GRAY.top, IconBackgroundColors.GRAY.bottom, R.drawable.settings_privacy, extendedFeatures.getSettingsTitle(), extendedFeatures.getSettingsSubtitle()));
         }
+        // Soneta: both standalone APKs update themselves from GitHub; the store builds have no entry.
+        final CharSequence updatesTitle = ApplicationLoader.applicationLoaderInstance.getUpdateSettingsTitle();
+        if (updatesTitle != null) {
+            items.add(SettingCell.Factory.of(29, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_update, updatesTitle, ApplicationLoader.applicationLoaderInstance.getUpdateSettingsSubtitle()));
+        }
 
         items.add(UItem.asShadow(null));
         if (!walletAbove && getMessagesController().config.walletAvailable.get()) {
@@ -1015,6 +1020,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             case 28: {
                 final BaseFragment fragment = ExtendedFeatures.get().createSettingsFragment();
+                if (fragment != null) {
+                    presentSettingFragment(fragment);
+                }
+                break;
+            }
+            case 29: {
+                final BaseFragment fragment = ApplicationLoader.applicationLoaderInstance.createUpdateSettingsFragment();
                 if (fragment != null) {
                     presentSettingFragment(fragment);
                 }

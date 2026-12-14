@@ -8,6 +8,7 @@ import com.android.build.gradle.internal.res.LinkApplicationAndroidResourcesTask
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.kotlin.dsl.register
 import org.telegram.tasks.GenerateStringResourceIdsAssetTask
@@ -20,10 +21,14 @@ import org.telegram.tasks.TelegramStringsTask
  * `stringModules = [":Some:module"]`: library modules whose strings.xml join the app's strings.
  * LocaleController reads strings from the assets TelegramStringsTask builds, not from Android
  * resources, so a module's strings it doesn't list there show as "LOC_ERR".
+ *
+ * `flavorStringModules = [someFlavor: [":Some:module"]]`: the same, for the variants of one
+ * flavor only, such as a module only that flavor depends on.
  */
 abstract class TelegramAppExtension {
     abstract val apkName: Property<String>
     abstract val stringModules: ListProperty<String>
+    abstract val flavorStringModules: MapProperty<String, List<String>>
 }
 
 class TelegramBuildAppPlugin : Plugin<Project> {
@@ -65,6 +70,10 @@ class TelegramBuildAppPlugin : Plugin<Project> {
 
         androidComponents.onVariants { variant ->
             val suffix = variant.name.replaceFirstChar { it.uppercase() }
+            val flavors = variant.productFlavors.map { it.second }
+            val modules = telegramApp.stringModules.zip(telegramApp.flavorStringModules) { all, byFlavor ->
+                all + flavors.flatMap { byFlavor[it].orEmpty() }
+            }
 
             val task = project.tasks.register<TelegramStringsTask>(
                 "generate${suffix}TelegramStrings"
@@ -76,7 +85,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                     project.fileTree("src/main/res/values") {
                         include("strings.xml")
                     },
-                    telegramApp.stringModules.map { paths ->
+                    modules.map { paths ->
                         paths.map { path ->
                             project.project(path).fileTree("src/main/res/values") {
                                 include("strings.xml")
@@ -92,7 +101,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
                     project.fileTree("src/main/res") {
                         include("values-*/strings.xml")
                     },
-                    telegramApp.stringModules.map { paths ->
+                    modules.map { paths ->
                         paths.map { path ->
                             project.project(path).fileTree("src/main/res") {
                                 include("values-*/strings.xml")

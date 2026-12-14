@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="SonetaUpdates">Обновления</string>
+    <string name="SonetaAutoUpdateCheck">Проверять обновления автоматически</string>
+    <string name="SonetaCheckForUpdates">Проверить обновления</string>
+    <string name="SonetaCheckingForUpdates">Проверка обновлений…</string>
+    <string name="SonetaUpdateTo">Обновить до %1$s</string>
+    <string name="SonetaUpdatesInfo">Раз в несколько часов Soneta ищет новые версии в своих релизах на GitHub. Запрос видит только GitHub, данные аккаунта не передаются. Обновление установится, только если оно подписано тем же ключом, что и это приложение.</string>
+    <string name="SonetaUpdateCheckFailed">Не удалось проверить обновления. Попробуйте позже.</string>
+    <string name="SonetaUpdateDownloadFailed">Не удалось скачать обновление. Попробуйте позже.</string>
+    <string name="SonetaUpdateNotVerified">Скачанное обновление не прошло проверку и удалено.</string>
+    <string name="SonetaUpdateOtherKey">Обновление подписано другим ключом, поэтому не может заменить это приложение. Удалите эту версию и установите новую с soneta.co.</string>
+    <string name="SonetaUpdateAvailable">Доступна версия %1$s</string>
+    <string name="SonetaCurrentVersion">Версия %1$s</string>
+</resources>

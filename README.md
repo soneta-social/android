@@ -64,6 +64,14 @@ through a free public MTProto proxy and moves to the next one when it stops work
 
 The fallback can be turned off under Settings → Data and Storage → Proxy.
 
+### Editions
+
+The standalone APK comes in two editions, flavors of `TMessagesProj_AppStandalone`: `standard`
+(`Soneta.apk`), and `extended` (`Soneta-Extended.apk`) with Soneta Extended
+(`TMessagesProj_Modules/extended`: ghost mode, message history, filters and more). Both update
+themselves from GitHub releases (`TMessagesProj_Modules/updater`, Settings → Updates); the Google
+Play build has neither module. See [RELEASING.md](RELEASING.md).
+
 ### Localization
 
 Translations come from https://translations.telegram.org/en/android/ (cloud langpacks).

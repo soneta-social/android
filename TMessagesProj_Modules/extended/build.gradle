@@ -1,6 +1,7 @@
-// The extended features of the standalone APK (see ExtendedFeatures in TMessagesProj).
-// Only TMessagesProj_AppStandalone may depend on this module: the Google Play build must not
-// contain its code, and CI checks that TMessagesProj_App does not pull it in.
+// Soneta Extended, the extended features of the Extended APK (see ExtendedFeatures in TMessagesProj).
+// Only TMessagesProj_AppStandalone's extended flavor may depend on this module: neither the
+// standard APK nor the Google Play build may contain its code, and CI checks that they do not
+// pull it in.
 apply plugin: 'com.android.library'
 
 android {
@@ -30,8 +31,4 @@ dependencies {
     implementation project(':TMessagesProj')
     // The core's list views extend androidx.core classes, and the core does not expose them.
     implementation 'androidx.core:core:1.16.0'
-
-    testImplementation 'junit:junit:4.13.2'
-    // android.jar's org.json is a stub in unit tests; this is the real one.
-    testImplementation 'org.json:json:20240303'
 }
