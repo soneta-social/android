@@ -83,11 +83,19 @@ public class NewsLinks {
     private final Theme.ResourcesProvider resourcesProvider;
     private final OpenListener listener;
     private Browser.Progress currentProgress;
+    /** [SONETA-MARKET] Opens a plain hashtag or cashtag in News search instead of the hashtag screen. */
+    private Utilities.Callback<String> tagOpener;
 
     public NewsLinks(BaseFragment fragment, Theme.ResourcesProvider resourcesProvider, OpenListener listener) {
         this.fragment = fragment;
         this.resourcesProvider = resourcesProvider;
         this.listener = listener;
+    }
+
+    /** [SONETA-MARKET] A plain "#tag" or "$TAG" (not "#tag@channel") opens with {@code opener}: News's own search. */
+    public NewsLinks setTagOpener(Utilities.Callback<String> opener) {
+        tagOpener = opener;
+        return this;
     }
 
     private int currentAccount() {
@@ -162,6 +170,9 @@ public class NewsLinks {
             } else {
                 processExternalUrl(0, str, span, view, false);
             }
+        } else if ((str.startsWith("#") || str.startsWith("$")) && tagOpener != null && str.indexOf('@') < 0) {
+            // [SONETA-MARKET] As Soneta for iOS: the tag as News search's query (a cashtag's market card on top).
+            tagOpener.run(str);
         } else if (str.startsWith("#") || str.startsWith("$")) {
             // No chat to search in: the hashtag across public posts (and the channel's, for #tag@channel).
             fragment.presentFragment(new HashtagActivity(str, resourcesProvider));

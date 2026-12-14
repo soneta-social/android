@@ -267,4 +267,19 @@
     <string name="ProxyFallbackInfo">Если Telegram недоступен напрямую, Soneta подключится через бесплатный публичный прокси и сама сменит его, когда он перестанет работать. Сообщения остаются зашифрованными: владелец прокси видит только ваш IP-адрес и то, что вы пользуетесь Telegram.</string>
     <string name="ProxyFallbackLabel">авто</string>
     <string name="ProxyFallbackConnected">Telegram недоступен напрямую — Soneta подключилась через публичный прокси.</string>
+    <!-- [SONETA-TUNE] News: Tune Your Feed -->
+    <string name="NewsTune">Настроить ленту</string>
+    <string name="NewsTuneTitle">Настройте ленту</string>
+    <string name="NewsTuneSubtitle">Лента Telegram включает или выключает тему: любая доля включает её.</string>
+    <string name="NewsTuneLoading">Темы ещё загружаются. Попробуйте через минуту.</string>
+    <string name="NewsTuneApply">Применить</string>
+    <string name="NewsTunePreparing">Готовим вашу ленту…</string>
+    <string name="NewsTuneReady">Лента готова</string>
+    <!-- [SONETA-MARKET] News: a cashtag's market card -->
+    <string name="NewsMarketPastDay">За день</string>
+    <string name="NewsMarketPastWeek">За неделю</string>
+    <string name="NewsMarketPastMonth">За месяц</string>
+    <string name="NewsMarketPastYear">За год</string>
+    <string name="NewsMarketLine">Линия</string>
+    <string name="NewsMarketCandles">Свечи</string>
 </resources>
