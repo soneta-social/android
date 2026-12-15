@@ -47,6 +47,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FeedReports;
 import org.telegram.messenger.FileLoader;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.LanguageDetector;
+import org.telegram.messenger.MediaController;
+import org.telegram.messenger.TranslateController;
+import org.telegram.messenger.extended.ExtendedFeatures;
 import org.telegram.messenger.FeedTelemetry;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.messenger.FileLog;
@@ -99,6 +105,13 @@ import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorPro
 import org.telegram.utils.glass.source.GlassSourceColor;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 import org.telegram.ui.Components.FilterTabsView;
+import org.telegram.ui.Components.FeedBubbleSkeletonView;
+import org.telegram.ui.Components.FeedPostMenu;
+import org.telegram.ui.Components.AnimatedEmojiDrawable;
+import org.telegram.ui.Components.EmojiPacksAlert;
+import org.telegram.ui.Components.MessageContainsEmojiButton;
+import org.telegram.ui.Components.TranslateAlert2;
+import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.Components.FlickerLoadingView;
 import org.telegram.ui.Components.FragmentSearchField;
 import org.telegram.ui.Components.FeedRefreshLayout;
@@ -121,6 +134,7 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.inset.WindowAnimatedInsetsProvider;
 import org.telegram.ui.Components.ViewPagerFixed;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -163,6 +177,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private static final String EXPANDED_KEY = "news_bubbles";
     private static final float MORPH_STIFFNESS = 460f;
     private final FeedState[] feeds = {new FeedState(), new FeedState(), new FeedState()};
+    // [SONETA-POST-MENU] The post's menu while it is open.
+    private FeedPostMenu postMenu;
     private final ArrayList<TL_feed.InterestCategory> categories = new ArrayList<>();
     private final HashSet<Integer> selectedCategories = new HashSet<>();
     private final HashSet<Integer> savedCategories = new HashSet<>();
@@ -239,7 +255,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         TextView newPostsText;
         Boolean newPostsPillVisible;
         View emptyView;
-        FlickerLoadingView loadingView;
+        View loadingView; // [SONETA-BUBBLES] Compact's FlickerLoadingView rows, Expanded's FeedBubbleSkeletonView
         int caughtUpMessage = Utilities.random.nextInt(3);
         boolean loading, loaded, endReached, error, refreshPending, refreshing, retryRefresh;
         boolean cacheLoading, cacheLoaded, openRefreshInFlight, wantsOpenRefresh, hasNewer;
@@ -596,20 +612,16 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             }
             // Search has no pull-to-refresh spinner, so a new query shows placeholders.
             if (isFullPageLoading(page)) {
-                if (state.loadingView == null) {
-                    state.loadingView = new FlickerLoadingView(context, resourceProvider);
-                    state.loadingView.setViewType(FlickerLoadingView.FEED_ITEM);
-                    state.loadingView.setIsSingleCell(false);
-                }
+                if (state.loadingView == null) state.loadingView = createLoadingView(context);
                 items.add(UItem.asFullscreenCustom(state.loadingView, 0, false));
             } else if ((page == SEARCH || !state.refreshing && state.cacheLoaded) && (state.loading || !state.loaded)) {
-                items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
+                items.add(loadingRow());
             } else if (state.error) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 items.add(UItem.asFullscreenCustom(state.emptyView, 0, true));
             } else if (page == SEARCH && items.size() == marketItems && marketModel != null && marketModel.getStatus() == NewsMarketCard.Model.LOADING) {
                 // [SONETA-MARKET] No posts for a cashtag: "nothing found" waits for its market, which may have a card.
-                items.add(UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM));
+                items.add(loadingRow());
             } else if (!state.loading && state.loaded && (items.size() == marketItems || state.endReached && page != SEARCH)) {
                 if (state.emptyView == null) state.emptyView = page == SEARCH ? createEmptySearchView(context) : createEmptyFeedView(context, state.caughtUpMessage);
                 if (items.isEmpty()) {
@@ -645,7 +657,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             } else if (view instanceof FeedAdCell) {
                 showAdMenu((FeedAdCell) view);
             } else if (item.object instanceof MessageObject && view instanceof FeedItemCell) {
-                showPostMenu(page, (FeedItemCell) view, (MessageObject) item.object, (ArrayList<MessageObject>) item.object2);
+                showPostMenu(page, (FeedItemCell) view, (MessageObject) item.object, (ArrayList<MessageObject>) item.object2, x, y);
             } else {
                 return false;
             }
@@ -689,6 +701,48 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         return list;
     }
 
+    /** A page's placeholder while its first posts load: the compact rows' flicker, or a channel's bubble skeletons. */
+    private View createLoadingView(Context context) {
+        if (expandedMode) {
+            FeedBubbleSkeletonView skeleton = new FeedBubbleSkeletonView(context, false, resourceProvider);
+            skeleton.setBackgroundView(wallpaper);
+            return skeleton;
+        }
+        FlickerLoadingView flicker = new FlickerLoadingView(context, resourceProvider);
+        flicker.setViewType(FlickerLoadingView.FEED_ITEM);
+        flicker.setIsSingleCell(false);
+        return flicker;
+    }
+
+    /** The row under the posts while more load, in the feed's mode. */
+    private UItem loadingRow() {
+        return expandedMode ? FeedBubbleSkeletonView.Factory.of(-10, wallpaper) : UItem.asFlicker(-10, FlickerLoadingView.FEED_ITEM);
+    }
+
+    /**
+     * [SONETA-BUBBLES] Over the wallpaper an empty state stands as a chat's does (its empty view, its greeting): on a
+     * card in the service tint, its text in the service text color. On the plain background it stays as it is.
+     */
+    private View inServiceCard(Context context, LinearLayout content) {
+        content.setPadding(dp(20), dp(16), dp(20), dp(16));
+        content.setBackground(Theme.createServiceDrawable(dp(20), content, wallpaper, resourceProvider));
+        FrameLayout card = new FrameLayout(context) {
+            // The tint is cut from the wallpaper where the card stands: the feed scrolling it (caught up, under the
+            // posts) draws it anew, or it would carry its piece of the wallpaper along.
+            private final ViewTreeObserver.OnScrollChangedListener onScroll = content::invalidate;
+            @Override protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                getViewTreeObserver().addOnScrollChangedListener(onScroll);
+            }
+            @Override protected void onDetachedFromWindow() {
+                getViewTreeObserver().removeOnScrollChangedListener(onScroll);
+                super.onDetachedFromWindow();
+            }
+        };
+        card.addView(content, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 12, 24, 12));
+        return card;
+    }
+
     private View createEmptySearchView(Context context) {
         RLottieImageView sticker = new RLottieImageView(context);
         sticker.setAnimation(R.raw.utyan_empty, 130, 130);
@@ -698,13 +752,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         title.setText(getString(R.string.SearchEmptyViewTitle2));
         title.setTextSize(20);
         title.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        ThemeBind.textColor(title, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
         title.setGravity(Gravity.CENTER);
 
         TextView subtitle = new TextView(context);
         subtitle.setText(getString(R.string.SearchEmptyViewFilteredSubtitle2));
         subtitle.setTextSize(14);
-        ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+        ThemeBind.textColor(subtitle, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         subtitle.setGravity(Gravity.CENTER);
 
         LinearLayout content = new LinearLayout(context) {
@@ -731,7 +785,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         content.addView(sticker, LayoutHelper.createLinear(130, 130, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 16));
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         content.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
-        return content;
+        return expandedMode ? inServiceCard(context, content) : content;
     }
 
     private void setSearching(boolean value) {
@@ -959,12 +1013,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private View createEmptyFeedView(Context context, int message) {
-        FrameLayout empty = new FrameLayout(context);
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setGravity(Gravity.CENTER_HORIZONTAL);
-        content.setPadding(dp(24), dp(24), dp(24), dp(24));
-        empty.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
 
         BackupImageView sticker = new BackupImageView(context);
         content.addView(sticker, LayoutHelper.createLinear(130, 130, Gravity.CENTER_HORIZONTAL));
@@ -974,16 +1025,20 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         title.setText(getString(message == 1 ? R.string.NewsCaughtUpTitleScroll : message == 2 ? R.string.NewsCaughtUpTitleHeadlines : R.string.NewsCaughtUpTitle));
         title.setTextSize(20);
         title.setTypeface(AndroidUtilities.bold());
-        ThemeBind.textColor(title, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+        ThemeBind.textColor(title, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
         title.setGravity(Gravity.CENTER);
         content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 16, 0, 0));
 
         TextView subtitle = new TextView(context);
         subtitle.setText(getString(message == 1 ? R.string.NewsCaughtUpSubtitleScroll : message == 2 ? R.string.NewsCaughtUpSubtitleHeadlines : R.string.NewsCaughtUpSubtitle));
         subtitle.setTextSize(14);
-        ThemeBind.textColor(subtitle, Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
+        ThemeBind.textColor(subtitle, expandedMode ? Theme.key_chat_serviceText : Theme.key_windowBackgroundWhiteGrayText, getResourceProvider());
         subtitle.setGravity(Gravity.CENTER);
         content.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+        if (expandedMode) return inServiceCard(context, content);
+        FrameLayout empty = new FrameLayout(context);
+        content.setPadding(dp(24), dp(24), dp(24), dp(24));
+        empty.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
         return empty;
     }
 
@@ -1758,109 +1813,377 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     /**
-     * The post's menu: feedback on For you's recommendations, its link and forwarding.
-     * The post lifts over the blurred feed as a rounded card, scaled to leave 16dp at each side (less when it is
-     * too tall to stand over the menu), with the menu always under it.
+     * [SONETA-POST-MENU] The post's menu as a channel shows a message's (ChatActivity.createMenu): the post stays where
+     * it is, full size, over the dimmed feed, and the menu opens at the press with the channel's actions under For
+     * you's feedback (Interesting / Not Interested). A compact row previews its channel instead, as the chat list
+     * previews a chat. (x, y) is the press in the post.
      */
-    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album) {
-        showPostMenu(page, cell, message, album, null, 0);
+    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album, float x, float y) {
+        showPostMenu(page, cell, message, album, x, y, null);
     }
 
-    /** extra adds views over the menu's items ([SONETA-REACTIONS] a bubble's reactions), extraHeight their height. */
-    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album, Utilities.Callback<ItemOptions> extra, int extraHeight) {
-        if (isRowMorphing(page, message) || fragmentView == null) return;
+    /** reactions puts the bar of the reactions the channel allows over the menu ([SONETA-REACTIONS] a bubble's). */
+    private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album, float x, float y, Utilities.Callback<FeedPostMenu> reactions) {
+        if (isRowMorphing(page, message) || fragmentView == null || getParentActivity() == null) return;
+        if (postMenu != null && postMenu.isShowing()) return;
         // Added is the user's own channels; only recommendations take feedback.
         boolean recommended = page != 1;
         ArrayList<MessageObject> messages = album != null && !album.isEmpty() ? album : new ArrayList<>(Collections.singletonList(message));
-        // [NEWS-PREVIEW] A compact row previews its channel as the chat list previews a chat (the post on the chat's
-        // wallpaper, the menu under it); an expanded post lifts as a card. Both offer the same actions.
         if (!isRowExpanded(page, message)) {
             showPostChatPreview(page, message, messages, recommended);
             return;
         }
-        ItemOptions options = ItemOptions.makeOptions(this, cell);
-        if (extra != null) extra.run(options);
-        if (recommended) {
-            options.addView(feedbackRow(22, () -> { options.dismiss(); sendFeedback(page, message, true); }, () -> { options.dismiss(); sendFeedback(page, message, false); }));
-            options.addGap();
-        }
-        options.add(R.drawable.msg_share, getString(R.string.ShareFile), () -> forward(page, message, messages));
-        int menuHeight = (recommended ? dp(FEEDBACK_ROW + 8) : 0) + dp(48) + dp(16) + extraHeight;
-        // It rests between the header and the tab bar, never under their pills.
+        FeedPostMenu menu = new FeedPostMenu(this, cell, resourceProvider);
+        // The post shows over the dim within the feed's visible band, as a chat's message within its list.
+        View list = feeds[page].list != null ? feeds[page].list : fragmentView;
         int[] location = new int[2];
-        fragmentView.getLocationInWindow(location);
-        int insetTop = location[1] + getHeaderHeight();
-        int insetBottom = fragmentView.getRootView().getHeight() - location[1] - fragmentView.getHeight() + navigationBarHeight + dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS);
-        int available = fragmentView.getRootView().getHeight() - insetTop - insetBottom;
-        int width = cell.getWidth(), height = cell.getHeight();
-        float scale = Math.min((width - dp(16)) / (float) width, (available - menuHeight - dp(16)) / (float) height); // [NEWS-PREVIEW] the most of the screen: 8dp margins
-        scale = Math.max(.3f, scale);
-        // [NEWS-ADS] The lifted card and its menu share the header menu's corners (22dp) and the menu glass's shadow.
-        float radius = dp(22) / scale;
-        if (!(cell instanceof FeedBubbleCell)) options.setScrimViewBackground(new CardBackground(getThemedColor(Theme.key_windowBackgroundWhite), radius, scale)); // [SONETA-BUBBLES] a bubble lifts as it is
-        options.setMenuGlassRadius(dp(22))
-            .menuFollowsMovingScrim()
-            .moveScrimNearPlace()
-            .setMenuGlassShadowAlpha(.5f)
-            .setRoundRadius((int) radius)
-            .setBlur(true)
-            .allowMoveScrim()
-            .setMoveScrimScale(scale)
-            .setMoveScrimOpaque()
-            .setMoveScrimInsets(insetTop, insetBottom)
-            .forceBottom(true)
-            .hideScrimUnder()
-            .show();
+        list.getLocationInWindow(location);
+        menu.setClip(location[1] + list.getPaddingTop(), location[1] + list.getHeight() - list.getPaddingBottom());
+        if (reactions != null) reactions.run(menu);
+        if (recommended) {
+            menu.addView(feedbackRow(12, () -> { menu.dismiss(); sendFeedback(page, message, true); }, () -> { menu.dismiss(); sendFeedback(page, message, false); }), FEEDBACK_ROW);
+            menu.addGap();
+        }
+        boolean[] shown = new boolean[1];
+        Runnable show = () -> {
+            if (shown[0]) return;
+            shown[0] = true;
+            if (fragmentView == null || !cell.isAttachedToWindow()) return;
+            postMenu = menu;
+            menu.setOnDismiss(() -> { if (postMenu == menu) postMenu = null; });
+            menu.show(x, y);
+        };
+        // As a chat's, the menu waits (a moment at most) for the post's language: Translate shows if it is not the user's.
+        if (addChannelActions(page, menu, message, messages, show)) {
+            AndroidUtilities.runOnUIThread(show, 250);
+        } else {
+            show.run();
+        }
+    }
+
+    /**
+     * A channel message's actions, as a chat offers them to a reader (ChatActivity.createMenu): Reply (in another chat),
+     * Copy, Copy Link, Save, Forward, Translate, the message's history and details where the app keeps them, Report, and
+     * the emoji packs the post uses. Returns whether Translate waits for the language detection, which runs onDetected.
+     */
+    private boolean addChannelActions(int page, FeedPostMenu menu, MessageObject message, ArrayList<MessageObject> messages, Runnable onDetected) {
+        TLRPC.Chat chat = getMessagesController().getChat(-message.getDialogId());
+        boolean noforwards = getMessagesController().isChatNoForwards(chat) || message.messageOwner.noforwards;
+        boolean noforwardsOrPaidMedia = noforwards || message.type == MessageObject.TYPE_PAID_MEDIA;
+        MessageObject.GroupedMessages group = null;
+        if (messages.size() > 1) {
+            group = new MessageObject.GroupedMessages();
+            group.messages.addAll(messages);
+        }
+        CharSequence caption = ChatActivity.getMessageCaption(message, group, null);
+
+        if (!noforwardsOrPaidMedia && !message.isSponsored() && message.contentType == 0) {
+            menu.add(R.drawable.menu_reply, getString(R.string.Reply), () -> replyInAnotherChat(chat, message, messages));
+        }
+        if ((message.type == MessageObject.TYPE_TEXT || message.type == MessageObject.TYPE_ARTICLE || message.isDice() || message.isAnimatedEmoji() || message.isAnimatedEmojiStickers() || caption != null) && !noforwardsOrPaidMedia) {
+            menu.add(R.drawable.msg_copy, getString(R.string.Copy), () -> copyPost(message, caption));
+        }
+        if (!message.isSponsored() && ChatObject.isChannel(chat)) {
+            menu.add(R.drawable.msg_link, getString(R.string.CopyLink), () -> copyLink(message));
+        }
+        if (!noforwardsOrPaidMedia && !message.needDrawBluredPreview() && !message.hasRevealedExtendedMedia() && isSaved(message)) {
+            if (message.isPhoto() || message.isVideo()) {
+                menu.add(R.drawable.msg_gallery, getString(R.string.SaveToGallery), () -> saveToGallery(messages));
+            } else if (message.isMusic()) {
+                menu.add(R.drawable.msg_download, getString(R.string.SaveToMusic), () -> saveToDownloads(messages, true));
+            } else if (message.getDocument() != null && !message.isVoice() && !message.isRoundVideo() && !message.isSticker() && !message.isAnimatedSticker()) {
+                menu.add(R.drawable.msg_download, getString(R.string.SaveToDownloads), () -> saveToDownloads(messages, false));
+            }
+        }
+        if (!noforwards && !message.isSponsored() && !message.isLiveLocation()) {
+            menu.add(R.drawable.msg_forward, getString(R.string.Forward), () -> forward(page, message, messages));
+        }
+        boolean waits = addTranslate(menu, chat, message, group, noforwardsOrPaidMedia, onDetected);
+        if (ExtendedFeatures.get().hasEditHistory(message)) {
+            menu.add(R.drawable.msg_recent, ExtendedFeatures.get().getEditHistoryTitle(), () -> ExtendedFeatures.get().showEditHistory(this, message));
+        }
+        CharSequence details = ExtendedFeatures.get().getMessageDetailsTitle(message);
+        if (details != null) {
+            menu.add(R.drawable.msg_info, details, () -> ExtendedFeatures.get().showMessageDetails(this, message));
+        }
+        if (message.contentType == 0 && message.getId() > 0 && !message.isOut()) {
+            menu.add(R.drawable.msg_report, getString(R.string.ReportChat), () -> ReportBottomSheet.openMessage(this, message));
+        }
+        addEmojiPacks(menu, message, messages);
+        return waits;
+    }
+
+    /**
+     * Translate, shown as a chat shows it: when the post's language is not the one it would translate to and the user
+     * translates it (or it is Russian or Ukrainian in a public channel). Returns whether it waits for the detection.
+     */
+    private boolean addTranslate(FeedPostMenu menu, TLRPC.Chat chat, MessageObject message, MessageObject.GroupedMessages group, boolean noforwards, Runnable onDetected) {
+        int[] messageId = new int[] { message.getId() };
+        CharSequence text = message.isAnimatedEmoji() || message.isDice() ? null : message.getMessageTextToTranslate(group, messageId);
+        if (message.isSponsored() || message.contentType != 0 || TextUtils.isEmpty(text)) return false;
+        boolean translateEnabled = getMessagesController().getTranslateController().isContextTranslateEnabled();
+        String toLangDefault = LocaleController.getInstance().getCurrentLocale().getLanguage();
+        String toLang = TranslateAlert2.getToLanguage();
+        boolean publicChat = chat != null && (chat.has_link || ChatObject.isPublic(chat)) || message.messageOwner.fwd_from != null;
+        String[] fromLang = new String[] { message.messageOwner.originalLanguage };
+        ActionBarMenuSubItem item = menu.add(R.drawable.msg_translate, getString(R.string.TranslateMessage), () -> {
+            if (getParentActivity() == null) return;
+            String from = fromLang[0] != null ? fromLang[0] : "und";
+            String to = from.equals(toLang) ? toLangDefault : toLang;
+            TLRPC.InputPeer peer = message.isPoll() || message.isVoiceTranscriptionOpen() ? null : getMessagesController().getInputPeer(message.getDialogId());
+            ArrayList<TLRPC.MessageEntity> entities = message.messageOwner != null ? message.messageOwner.entities : null;
+            TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, peer, messageId[0], message.summarized, from, to, text, entities, noforwards, null, null);
+        });
+        Utilities.CallbackReturn<String, Boolean> shows = from -> from != null
+            && (!from.equals(toLang) || !from.equals(toLangDefault) || from.equals(TranslateController.UNKNOWN_LANGUAGE))
+            && (translateEnabled && !RestrictedLanguagesSelectActivity.getRestrictedLanguages().contains(from) || publicChat && ("uk".equals(from) || "ru".equals(from)));
+        if (fromLang[0] != null) {
+            item.setVisibility(shows.run(fromLang[0]) ? View.VISIBLE : View.GONE);
+            return false;
+        }
+        if (!LanguageDetector.hasSupport()) {
+            item.setVisibility(translateEnabled ? View.VISIBLE : View.GONE);
+            return false;
+        }
+        item.setVisibility(View.GONE);
+        LanguageDetector.detectLanguage(text.toString(), lang -> {
+            fromLang[0] = lang;
+            // Too late once the menu shows: its window keeps the size it opened with.
+            if (!menu.isShowing() && shows.run(lang)) item.setVisibility(View.VISIBLE);
+            onDetected.run();
+        }, e -> onDetected.run());
+        return true;
+    }
+
+    /**
+     * "This message contains emoji from N sets", under the actions as in a chat; it opens the packs. The sets come from
+     * the post's custom emoji entities (its text and captions): the feed's messages lay out no emoji spans of their own.
+     */
+    private void addEmojiPacks(FeedPostMenu menu, MessageObject message, ArrayList<MessageObject> messages) {
+        if (message.contentType != 0 || getMessagesController().premiumFeaturesBlocked()) return;
+        ArrayList<TLRPC.InputStickerSet> sets = new ArrayList<>();
+        for (MessageObject part : messages) {
+            if (part.messageOwner == null || part.messageOwner.entities == null) continue;
+            for (TLRPC.MessageEntity entity : part.messageOwner.entities) {
+                if (!(entity instanceof TLRPC.TL_messageEntityCustomEmoji)) continue;
+                TLRPC.TL_messageEntityCustomEmoji emoji = (TLRPC.TL_messageEntityCustomEmoji) entity;
+                TLRPC.Document document = emoji.document != null ? emoji.document : AnimatedEmojiDrawable.findDocument(currentAccount, emoji.document_id);
+                TLRPC.InputStickerSet set = MessageObject.getInputStickerSet(document);
+                if (set == null) continue;
+                boolean found = false;
+                for (TLRPC.InputStickerSet added : sets) found |= added.id == set.id;
+                if (!found) sets.add(set);
+            }
+        }
+        if (sets.isEmpty()) return;
+        menu.addGap();
+        MessageContainsEmojiButton button = new MessageContainsEmojiButton(currentAccount, getParentActivity(), resourceProvider, sets, MessageContainsEmojiButton.EMOJI_TYPE);
+        button.setOnClickListener(v -> {
+            menu.dismiss();
+            showDialog(new EmojiPacksAlert(this, getParentActivity(), resourceProvider, sets));
+        });
+        menu.addView(button, LayoutHelper.WRAP_CONTENT);
+    }
+
+    /**
+     * Reply, from a channel the user cannot write to: a quote in a chat they pick, as a chat does it
+     * (ChatActivity's OPTION_REPLY and didSelectDialogs).
+     */
+    private void replyInAnotherChat(TLRPC.Chat chat, MessageObject message, ArrayList<MessageObject> messages) {
+        MessageObject target = message;
+        for (MessageObject part : messages) {
+            if (!TextUtils.isEmpty(part.caption)) {
+                target = part;
+                break;
+            }
+        }
+        MessageObject replyTo = target;
+        Bundle args = new Bundle();
+        args.putBoolean("onlySelect", true);
+        args.putInt("dialogsType", DialogsActivity.DIALOGS_TYPE_FORWARD);
+        args.putBoolean("quote", true);
+        args.putBoolean("reply_to", true);
+        if (chat != null && ChatObject.isChannelAndNotMegaGroup(chat) && !ChatObject.isMonoForum(chat) && chat.broadcast_messages_allowed && chat.linked_monoforum_id != 0
+            && getMessagesController().getChat(chat.linked_monoforum_id) != null && !ChatObject.canManageMonoForum(currentAccount, -chat.linked_monoforum_id)) {
+            getMessagesController().putMonoForumLinkedChat(chat.id, chat.linked_monoforum_id);
+            args.putLong("reply_to_channel_direct", -chat.linked_monoforum_id);
+        } else {
+            long author = DialogObject.getPeerDialogId(message.getFromPeer());
+            if (author > 0 && author != message.getDialogId() && author != getUserConfig().getClientUserId()) {
+                args.putLong("reply_to_author", author);
+            }
+        }
+        args.putInt("messagesCount", 1);
+        args.putBoolean("canSelectTopics", true);
+        DialogsActivity picker = new DialogsActivity(args);
+        picker.setDelegate((fragment, dids, text, param, notify, scheduleDate, scheduleRepeatPeriod, topicsFragment) -> {
+            if (dids == null || dids.isEmpty()) return false;
+            MessagesStorage.TopicKey key = dids.get(0);
+            long did = key.dialogId;
+            Bundle chatArgs = new Bundle();
+            if (DialogObject.isEncryptedDialog(did)) {
+                chatArgs.putInt("enc_id", DialogObject.getEncryptedChatId(did));
+            } else {
+                if (DialogObject.isUserDialog(did)) {
+                    chatArgs.putLong("user_id", did);
+                } else {
+                    chatArgs.putLong("chat_id", -did);
+                }
+                if (!getMessagesController().checkCanOpenChat(chatArgs, fragment)) return true;
+            }
+            if (getMessagesController().isMonoForum(did)) {
+                chatArgs.putInt("chatMode", ChatActivity.MODE_SUGGESTIONS);
+                if (!getMessagesController().isMonoForumWithManageRights(did)) chatArgs.putBoolean("isSubscriberSuggestions", true);
+            }
+            ChatActivity chatActivity = new ChatActivity(chatArgs);
+            if (key.topicId != 0 || topicsFragment != null) {
+                ForumUtilities.applyTopic(chatActivity, key);
+                if (fragment != null) fragment.removeSelfFromStack();
+            }
+            if (presentFragment(chatActivity, true)) {
+                chatActivity.showFieldPanelForReplyQuote(replyTo, null);
+            } else {
+                fragment.finishFragment();
+            }
+            return true;
+        });
+        presentFragment(picker);
+    }
+
+    /** The post's text, as a chat copies a message: its caption, or its text. */
+    private void copyPost(MessageObject message, CharSequence caption) {
+        CharSequence text;
+        if (message.isDice()) text = message.getDiceEmoji();
+        else if (message.richLayout != null && !TextUtils.isEmpty(message.richLayout.joinedText)) text = message.richLayout.joinedText;
+        else if (caption != null) text = caption;
+        else text = ChatActivity.getMessageContent(message, 0, false);
+        if (AndroidUtilities.addToClipboard(text)) {
+            BulletinFactory.of(this).createCopyBulletin(getString(R.string.MessageCopied)).show();
+        }
+    }
+
+    /** Whether a message's file is on the device: a chat offers to save only what it has (ChatActivity.getMessageType). */
+    private boolean isSaved(MessageObject part) {
+        if (!TextUtils.isEmpty(part.messageOwner.attachPath) && new File(part.messageOwner.attachPath).exists()) return true;
+        if (part.mediaExists()) return true;
+        File file = getFileLoader().getPathToMessage(part.messageOwner);
+        return file != null && file.exists();
+    }
+
+    private boolean needsStoragePermission() {
+        if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE)
+            && getParentActivity().checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            getParentActivity().requestPermissions(new String[] { android.Manifest.permission.WRITE_EXTERNAL_STORAGE }, 4);
+            return true;
+        }
+        return false;
+    }
+
+    /** The post's photos and videos to the gallery, as a chat saves an album (ChatActivity.saveMessageToGallery). */
+    private void saveToGallery(ArrayList<MessageObject> messages) {
+        if (getParentActivity() == null || needsStoragePermission()) return;
+        int count = 0;
+        boolean allPhotos = true, allVideos = true, livePhoto = false;
+        for (MessageObject part : messages) {
+            if (!(part.isPhoto() || part.isVideo()) || !saveToGallery(part)) continue;
+            count++;
+            allPhotos &= part.isPhoto();
+            allVideos &= part.isVideo();
+            livePhoto |= part.isLivePhoto();
+        }
+        if (count == 0) return;
+        BulletinFactory.FileType type;
+        if (count == 1) type = livePhoto ? BulletinFactory.FileType.LIVEPHOTO : allVideos ? BulletinFactory.FileType.VIDEO : BulletinFactory.FileType.PHOTO;
+        else type = allPhotos ? BulletinFactory.FileType.PHOTOS : allVideos ? BulletinFactory.FileType.VIDEOS : BulletinFactory.FileType.MEDIA;
+        if (count == 1) BulletinFactory.of(this).createDownloadBulletin(type, resourceProvider).show();
+        else BulletinFactory.of(this).createDownloadBulletin(type, count, resourceProvider).show();
+    }
+
+    private boolean saveToGallery(MessageObject message) {
+        String path = message.messageOwner.attachPath;
+        if (!TextUtils.isEmpty(path) && !new File(path).exists()) path = null;
+        if (TextUtils.isEmpty(path)) {
+            File f = getFileLoader().getPathToMessage(message.messageOwner);
+            if (f != null && f.exists()) path = f.getPath();
+        }
+        if (TextUtils.isEmpty(path) && message.cachedQuality != null && message.cachedQuality.isCached()) {
+            File f = new File(message.cachedQuality.uri.getPath());
+            if (f.exists()) path = f.getPath();
+        }
+        if (TextUtils.isEmpty(path) && message.qualityToSave != null) {
+            File f = getFileLoader().getPathToAttach(message.qualityToSave, null, false, true);
+            if (f != null && f.exists()) path = f.getPath();
+        }
+        if (TextUtils.isEmpty(path)) return false;
+        if (message.isLivePhoto()) {
+            TLRPC.MessageMedia media = MessageObject.getMedia(message.messageOwner);
+            TLRPC.Document video = media != null ? media.document : null;
+            if (video != null) {
+                File videoFile = getFileLoader().getPathToAttach(video, false);
+                if (videoFile == null || !videoFile.exists()) videoFile = getFileLoader().getPathToAttach(video, true);
+                if (videoFile != null && videoFile.exists()) {
+                    MediaController.saveFile(path, videoFile.getPath(), getParentActivity(), null);
+                    return true;
+                }
+            }
+        }
+        MediaController.saveFile(path, getParentActivity(), message.isVideo() ? 1 : 0, null, null);
+        return true;
+    }
+
+    /** The post's files to Downloads (or Music). */
+    private void saveToDownloads(ArrayList<MessageObject> messages, boolean music) {
+        if (getParentActivity() == null || needsStoragePermission()) return;
+        MediaController.saveFilesFromMessages(getParentActivity(), getAccountInstance(), new ArrayList<>(messages), count -> {
+            if (getParentActivity() == null || fragmentView == null || count <= 0) return;
+            BulletinFactory.of(this).createDownloadBulletin(music ? BulletinFactory.FileType.AUDIOS : BulletinFactory.FileType.UNKNOWNS, count, resourceProvider).show();
+        });
     }
 
     // [SONETA-REACTIONS] Reactions on the bubbles, as a chat sets them (ChatActivity.selectReaction): on the post's
     // own message, shown at once, sent to the server, corrected by its update.
 
-    /** A bubble's menu: the post's menu with the reactions the channel allows over it. */
+    /** A bubble's menu: the post's menu with the reactions the channel allows over it, at the press. */
     private void showBubbleMenu(int page, FeedBubbleCell row, MessageObject message) {
+        float x = row.getTouchX(), y = row.getTouchY();
         MessageObject primary = row.getPrimary();
         if (primary == null || !primary.canSetReaction() || getMessagesController().isFrozen()) {
-            showPostMenu(page, row, message, row.getPost());
+            showPostMenu(page, row, message, row.getPost(), x, y);
             return;
         }
         withChatFull(-primary.getDialogId(), chatFull -> {
             if (fragmentView == null || row.getMessage() != message) return; // gone, or another post meanwhile
             if (chatFull == null) {
-                showPostMenu(page, row, message, row.getPost());
+                showPostMenu(page, row, message, row.getPost(), x, y);
                 return;
             }
-            int pad = 22;
-            showPostMenu(page, row, message, row.getPost(), options -> {
-                ReactionsContainerLayout bar = new ReactionsContainerLayout(ReactionsContainerLayout.TYPE_DEFAULT, this, getContext(), currentAccount, getResourceProvider());
-                bar.forceAttachToParent = true;
-                bar.setPadding(dp(4), dp(4), dp(4), dp(pad));
-                bar.setDelegate(new ReactionsContainerLayout.ReactionsContainerDelegate() {
-                    @Override public void onReactionClicked(View v, ReactionsLayoutInBubble.VisibleReaction reaction, boolean longpress, boolean addToRecent) {
-                        options.dismiss();
-                        if (reaction == null) return;
-                        if (reaction.isStar) {
-                            openMessage(page, message);
-                            return;
-                        }
-                        float x = 0, y = 0;
-                        ChatMessageCell cell = row.findReactionsCell();
-                        ReactionsLayoutInBubble.ReactionButton button = cell == null ? null : cell.reactionsLayoutInBubble.getReactionButton(reaction);
-                        if (button != null) {
-                            x = cell.reactionsLayoutInBubble.x + button.x + button.width / 2f;
-                            y = cell.reactionsLayoutInBubble.y + button.y + button.height / 2f;
-                        }
-                        selectBubbleReaction(row, primary, reaction, bar, v, x, y, false, addToRecent);
+            showPostMenu(page, row, message, row.getPost(), x, y, menu -> menu.setReactions(primary, chatFull, new ReactionsContainerLayout.ReactionsContainerDelegate() {
+                @Override public void onReactionClicked(View v, ReactionsLayoutInBubble.VisibleReaction reaction, boolean longpress, boolean addToRecent) {
+                    if (reaction == null) {
+                        menu.dismiss();
+                        return;
                     }
+                    if (reaction.isStar) {
+                        menu.dismiss();
+                        openMessage(page, message);
+                        return;
+                    }
+                    float rx = 0, ry = 0;
+                    ChatMessageCell cell = row.findReactionsCell();
+                    ReactionsLayoutInBubble.ReactionButton button = cell == null ? null : cell.reactionsLayoutInBubble.getReactionButton(reaction);
+                    if (button != null) {
+                        rx = cell.reactionsLayoutInBubble.x + button.x + button.width / 2f;
+                        ry = cell.reactionsLayoutInBubble.y + button.y + button.height / 2f;
+                    }
+                    // As in a chat, the reaction leaves the bar for the post, then the menu closes.
+                    selectBubbleReaction(row, primary, reaction, menu.getReactions(), v, rx, ry, false, addToRecent);
+                    AndroidUtilities.runOnUIThread(menu::dismiss, 50);
+                }
 
-                    @Override public void hideMenu() {
-                        options.dismiss();
-                    }
-                });
-                // In its parent first: setMessage sizes the bar by its layout params.
-                options.addView(bar, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, (int) (52 + bar.getTopOffset() / AndroidUtilities.density + pad)));
-                bar.setMessage(primary, chatFull, true);
-                bar.setTransitionProgress(1f);
-            }, dp(52 + pad));
+                @Override public void hideMenu() {
+                    menu.dismiss();
+                }
+            }));
         });
     }
 
@@ -2054,7 +2377,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             BulletinFactory.of(this).createSimpleBulletin(R.raw.news_thumb_up, getString(R.string.NewsInterestingDone)).show();
             return;
         }
-        // The lifted post lands back in its row first; then the row leaves the list.
+        // The dim fades from under the post first; then the row leaves the list.
         FeedState state = feeds[page];
         AndroidUtilities.runOnUIThread(() -> {
             if (destroyed || !state.items.remove(message)) return;
@@ -2646,6 +2969,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             FeedState state = feeds[page];
             anchors[page] = null;
             state.heights.clear();
+            // The placeholders (loading, nothing found, caught up) are the mode's own: made anew for it.
+            state.emptyView = null;
+            state.loadingView = null;
             UniversalRecyclerView list = state.list;
             if (list == null) continue;
             int position = RecyclerView.NO_POSITION, offset = 0;

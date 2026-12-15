@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.text.style.CharacterStyle;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -184,6 +185,26 @@ public class FeedBubbleCell extends FrameLayout {
 
     public void setHost(Host host) {
         this.host = host;
+    }
+
+    // [SONETA-POST-MENU] Where the last touch went down, in the row: a long press opens the post's menu there.
+    private float touchX, touchY;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            touchX = ev.getX();
+            touchY = ev.getY();
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
+    public float getTouchX() {
+        return touchX;
+    }
+
+    public float getTouchY() {
+        return touchY;
     }
 
     public MessageObject getMessage() {
