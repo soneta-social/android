@@ -22042,9 +22042,18 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    /**
+     * [SONETA-LOCAL-FEED] The News main tab: Soneta shows it to every account. Where the server gives no feed
+     * ({@link #newsFeedAllowed()}: news_feed leaves the account out), News is Added alone, built on the device from the
+     * subscribed channels (NewsLocalFeed).
+     */
+    public boolean newsTabShown() {
+        return true;
+    }
+
     /** The Calls main tab takes the place of Settings: the user turned it on, and News are not there instead. */
     public boolean callsTabShown() {
-        return getUserConfig().showCallsTab && !newsFeedAllowed();
+        return getUserConfig().showCallsTab && !newsTabShown();
     }
 
     /** The speech_to_text app config: on-device speech recognition offered to this user. */
