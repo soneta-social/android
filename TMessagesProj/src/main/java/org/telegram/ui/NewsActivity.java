@@ -16,6 +16,8 @@ import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
@@ -98,6 +100,7 @@ import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.FormattedDateSpan;
 import org.telegram.ui.Components.URLSpanUserMention;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -237,7 +240,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private final float[] scrollPositions = new float[2];
     private boolean tabBarMinimized;
     // [SONETA-LOCAL-FEED] No feed from the server for this account (MessagesController.newsFeedAllowed()): News is Added
-    // alone, built on the device from the subscribed channels, without For you, its interests, Tune Your Feed and ads.
+    // alone, built on the device from the subscribed channels, without interests and ads. For you shows locked and Tune
+    // Your Feed's Apply shows a note: both lead to Premium, which brings the server's feed.
     private final boolean localFeed;
     private NewsLocalFeed local;
 
@@ -366,20 +370,20 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         headerMenu = menu;
-        // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button. It tunes For you: not
-        // with the feed built on the device ([SONETA-LOCAL-FEED]).
-        if (!localFeed) {
-            tuneItem = menu.addItem(TUNE, R.drawable.news_tune);
-            tuneItem.setContentDescription(getString(R.string.NewsTune));
-            tunePanel = new NewsTuning.Panel(context, currentAccount, simpleActionBar.getMenuResourcesProvider());
-            tuneItem.addSubItem(tunePanel, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-            tuneItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
-                @Override public void onShowSubMenu() {
-                    bindTunePanel();
-                }
-                @Override public void onHideSubMenu() {}
-            });
-        }
+        // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button. It tunes For you, the
+        // server's: with the feed built on the device ([SONETA-LOCAL-FEED]) the panel is the same, and Apply says that
+        // tuning comes with Premium.
+        tuneItem = menu.addItem(TUNE, R.drawable.news_tune);
+        tuneItem.setContentDescription(getString(R.string.NewsTune));
+        tunePanel = new NewsTuning.Panel(context, currentAccount, simpleActionBar.getMenuResourcesProvider());
+        tunePanel.setPremiumOnly(localFeed);
+        tuneItem.addSubItem(tunePanel, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        tuneItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
+            @Override public void onShowSubMenu() {
+                bindTunePanel();
+            }
+            @Override public void onHideSubMenu() {}
+        });
         // [NEWS-ADS] The left corner island switches the trial ad designs.
         if (NewsAds.CONSTRUCTOR) {
             simpleActionBar.setBackButtonImage(R.drawable.msg_palette);
@@ -1396,7 +1400,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void loadCategories() {
-        if (categoriesLoading || destroyed || localFeed) return; // [SONETA-LOCAL-FEED] interests are For you's
+        // [SONETA-LOCAL-FEED] Without the server's feed the topics are only Tune's rows: For you is Premium's.
+        if (categoriesLoading || destroyed) return;
         categoriesLoading = true;
         categoriesError = false;
         int id = getConnectionsManager().sendRequest(new TL_feed.TL_feed_getInterestCategories(), (response, error) -> AndroidUtilities.runOnUIThread(() -> {
@@ -1405,6 +1410,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             if (!(response instanceof TL_feed.TL_interestCategories)) {
                 categoriesError = true;
                 update(feeds[0]);
+                if (tuneItem != null && tuneItem.isSubMenuShowing()) bindTunePanel(); // [SONETA-LOCAL-FEED] its note
                 return;
             }
             TL_feed.TL_interestCategories result = (TL_feed.TL_interestCategories) response;
@@ -1617,6 +1623,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         double[] shares = NewsFeedMix.startShares(ids, NewsFeedMix.load(currentAccount), savedCategories);
         tunePanel.updateColors();
         tunePanel.bind(new ArrayList<>(categories), shares, tuneActions);
+        // [SONETA-LOCAL-FEED] No topics for an account without the server's feed: the note at once.
+        if (localFeed && categoriesError && categories.isEmpty()) tunePanel.showPremiumNote(false);
     }
 
     private final NewsTuning.Actions tuneActions = new NewsTuning.Actions() {
@@ -1632,7 +1640,21 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         @Override public void close() {
             if (tuneItem != null) tuneItem.closeSubMenu();
         }
+
+        @Override public void premium() {
+            if (tuneItem != null) tuneItem.closeSubMenu();
+            showPremium();
+        }
     };
+
+    /**
+     * [SONETA-LOCAL-FEED] For you and Tune Your Feed are the server's feed, which comes with Premium: its subscription
+     * page, as a sheet over News.
+     */
+    private void showPremium() {
+        if (getParentActivity() == null) return;
+        showAsSheet(new PremiumPreviewFragment("news_feed"));
+    }
 
     /**
      * Apply: the mix is stored, the categories it turns on (5 % or more) are set and For you reloads from its top, under
@@ -3904,6 +3926,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         view.setPadding(0, dp(7), 0, dp(7));
         view.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
+                if (tab.isLocked) { // [SONETA-LOCAL-FEED] For you without Premium
+                    view.shakeLock(tab.id);
+                    showPremium();
+                    return;
+                }
                 if (pager != null) pager.scrollToPosition(tab.id);
             }
             @Override public void onPageScrolled(float progress) {}
@@ -3925,8 +3952,15 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return !searching;
             }
         });
-        // [SONETA-LOCAL-FEED] Without the server's feed there is no For you: Added alone.
-        if (!localFeed) view.addTab(0, 0, getString(R.string.NewsForYou), false, false, false);
+        // [SONETA-LOCAL-FEED] Without the server's feed For you is locked: a tap shows Premium, Added stays the page.
+        view.setLockInTitle(true);
+        CharSequence forYou = getString(R.string.NewsForYou);
+        if (localFeed) {
+            SpannableStringBuilder locked = new SpannableStringBuilder("l ").append(forYou);
+            locked.setSpan(new ColoredImageSpan(R.drawable.msg_mini_lock3), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            forYou = locked;
+        }
+        view.addTab(0, 0, forYou, false, false, localFeed);
         view.addTab(ADDED, ADDED, getString(R.string.Added), false, false, false);
         view.finishAddingTabs(false);
         view.selectTabWithId(currentPage() >= 0 ? currentPage() : 0, 1f);
