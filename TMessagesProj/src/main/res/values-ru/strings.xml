@@ -275,6 +275,7 @@
     <string name="NewsTuneApply">Применить</string>
     <string name="NewsTunePreparing">Готовим вашу ленту…</string>
     <string name="NewsTuneReady">Лента готова</string>
+    <string name="NewsTunePremium">Лента «Для вас» и её настройка доступны с **Telegram Premium**.</string>
     <!-- [SONETA-MARKET] News: a cashtag's market card -->
     <string name="NewsMarketPastDay">За день</string>
     <string name="NewsMarketPastWeek">За неделю</string>

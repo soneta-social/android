@@ -41,6 +41,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.RLottieDrawable;
 import org.telegram.ui.Components.SeekBarView;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
@@ -70,6 +71,9 @@ public class NewsTuning {
 
         /** Folds the menu. */
         void close();
+
+        /** [SONETA-LOCAL-FEED] The note's link: the account has no server feed to tune, Premium brings it. */
+        void premium();
     }
 
     /** The analysis "thinks" at least this long, then until the feed has reloaded, at most {@link #MAX_THINKING}. */
@@ -99,6 +103,9 @@ public class NewsTuning {
         private final ScrollView rowsScroll;
         private final LinearLayout rowsLayout;
         private final ButtonWithCounterView applyButton;
+        private final LinkSpanDrawable.LinksTextView premiumNote;
+        /** [SONETA-LOCAL-FEED] For you is the server's, with Premium: Apply shows the note instead of applying. */
+        private boolean premiumOnly;
         private final ArrayList<Row> rows = new ArrayList<>();
         private Analysis analysis;
 
@@ -154,6 +161,19 @@ public class NewsTuning {
             applyButton.setOnClickListener(v -> apply());
             content.addView(applyButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 12, 0, 0));
 
+            // [SONETA-LOCAL-FEED] Under Apply, once it is pressed without Premium: For you and its tuning come with it.
+            premiumNote = new LinkSpanDrawable.LinksTextView(context, resourcesProvider);
+            premiumNote.setText(AndroidUtilities.replaceSingleLinkBoldKey(getString(R.string.NewsTunePremium), Theme.key_featuredStickers_addButton, resourcesProvider, () -> {
+                if (actions != null) actions.premium();
+            }));
+            premiumNote.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            premiumNote.setGravity(Gravity.CENTER);
+            premiumNote.setVisibility(GONE);
+            premiumNote.setOnClickListener(v -> {
+                if (actions != null) actions.premium();
+            });
+            content.addView(premiumNote, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
+
             updateColors();
         }
 
@@ -173,6 +193,7 @@ public class NewsTuning {
             titleView.setTextColor(primaryColor());
             subtitleView.setTextColor(secondaryColor());
             emptyView.setTextColor(secondaryColor());
+            premiumNote.setTextColor(secondaryColor());
             for (Row row : rows) row.updateColors();
         }
 
@@ -202,8 +223,9 @@ public class NewsTuning {
             emptyView.setVisibility(rows.isEmpty() ? VISIBLE : GONE);
             rowsScroll.setVisibility(rows.isEmpty() ? GONE : VISIBLE);
             rowsScroll.scrollTo(0, 0);
-            applyButton.setEnabled(!rows.isEmpty());
-            applyButton.setAlpha(rows.isEmpty() ? 0.5f : 1f);
+            premiumNote.setVisibility(GONE);
+            applyButton.setEnabled(premiumOnly || !rows.isEmpty());
+            applyButton.setAlpha(premiumOnly || !rows.isEmpty() ? 1f : 0.5f);
             updateNameWidths();
             updateRows(-1);
             updateColors();
@@ -212,6 +234,31 @@ public class NewsTuning {
 
         public boolean isWorking() {
             return working;
+        }
+
+        /** [SONETA-LOCAL-FEED] Set before {@link #bind}: Apply then shows the Premium note instead of applying. */
+        public void setPremiumOnly(boolean premiumOnly) {
+            this.premiumOnly = premiumOnly;
+        }
+
+        /** [SONETA-LOCAL-FEED] Apply without Premium: the button shakes and the note says what tuning needs. */
+        public void showPremiumNote(boolean animated) {
+            if (!premiumOnly) return;
+            if (animated) {
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Exception ignore) {
+                }
+                AndroidUtilities.shakeViewSpring(applyButton, 5);
+            }
+            if (premiumNote.getVisibility() == VISIBLE) return;
+            premiumNote.setVisibility(VISIBLE);
+            if (animated) {
+                premiumNote.setAlpha(0f);
+                premiumNote.animate().alpha(1f).setDuration(200).start();
+            } else {
+                premiumNote.setAlpha(1f);
+            }
         }
 
         /** The names share one column, as wide as the longest up to 110dp. */
@@ -284,6 +331,10 @@ public class NewsTuning {
          * folds. Closed meanwhile (a tap outside), the work still finishes: the categories are set and the feed reloads.
          */
         private void apply() {
+            if (premiumOnly) {
+                if (!working) showPremiumNote(true);
+                return;
+            }
             if (working || rows.isEmpty() || actions == null) return;
             working = true;
             workDone = thoughtLongEnough = converged = false;

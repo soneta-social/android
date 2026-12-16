@@ -569,7 +569,7 @@ public class FilterTabsView extends FrameLayout {
             lastTabWidth = tabWidth;
             lastWidth = getMeasuredWidth();
 
-            if (currentTab.isLocked || progressToLocked != 0) {
+            if (!lockInTitle && (currentTab.isLocked || progressToLocked != 0)) {
                 if (lockDrawable == null) {
                     lockDrawable = ContextCompat.getDrawable(getContext(), R.drawable.other_lockedfolders);
                 }
@@ -2174,12 +2174,21 @@ public class FilterTabsView extends FrameLayout {
         return false;
     }
 
+    // [SONETA-LOCAL-FEED] A short pill's tab has no room for the lock under its title: the title carries it.
+    private boolean lockInTitle;
+
+    /** [SONETA-LOCAL-FEED] A locked tab's title shows its own lock: none is drawn under it, and a shake moves the tab. */
+    public void setLockInTitle(boolean lockInTitle) {
+        this.lockInTitle = lockInTitle;
+    }
+
     public void shakeLock(int id) {
         for (int i = 0; i < listView.getChildCount(); i++) {
             if (listView.getChildAt(i) instanceof TabView) {
                 TabView tabView = (TabView) listView.getChildAt(i);
                 if (tabView.currentTab.id == id) {
-                    tabView.shakeLockIcon(1, 0);
+                    if (lockInTitle) AndroidUtilities.shakeViewSpring(tabView, 3);
+                    else tabView.shakeLockIcon(1, 0);
                     try {
                         tabView.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
                     } catch (Exception ignore) {}

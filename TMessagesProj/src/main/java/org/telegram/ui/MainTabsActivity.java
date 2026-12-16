@@ -136,6 +136,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      * {@link #prepareDialogsActivity} places Chats before the fragment is created.
      */
     private boolean newsTabShown, callsTabShown;
+    // [SONETA-LOCAL-FEED] News's feed is built on the device (the server gives this account none): a change makes News anew.
+    private boolean newsFeedLocal;
     /** A News change came while the pager moved: it is applied at the scroll's end. */
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
@@ -167,7 +169,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         iBlur3SourceColor = new GlassSourceColor();
 
         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
-        newsTabShown = getMessagesController().newsFeedAllowed();
+        newsTabShown = getMessagesController().newsTabShown();
+        newsFeedLocal = !getMessagesController().newsFeedAllowed();
         callsTabShown = getMessagesController().callsTabShown();
 
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
@@ -891,7 +894,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     protected BaseFragment createBaseFragmentAt(int position) {
         if (position == positionNewsOrContacts()) {
             if (newsTabShown) {
-                return new NewsActivity();
+                return new NewsActivity(newsFeedLocal);
             }
             Bundle args = new Bundle();
             args.putBoolean("needPhonebook", true);
@@ -1129,12 +1132,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    /** News or Contacts, Calls or Settings: the tabs and their pages follow the news_feed app config and the user's Calls tab setting. */
+    /**
+     * News or Contacts, Calls or Settings: the tabs and their pages follow the News tab (every account's in Soneta) and the
+     * user's Calls tab setting; News's page follows the news_feed app config, which decides where its feed comes from.
+     */
     private void checkOptionalTabs() {
-        final boolean news = getMessagesController().newsFeedAllowed();
+        final boolean news = getMessagesController().newsTabShown();
         final boolean calls = getMessagesController().callsTabShown();
+        final boolean local = !getMessagesController().newsFeedAllowed();
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
-        if (!newsChanged && !callsChanged) {
+        final boolean feedChanged = local != newsFeedLocal;
+        if (!newsChanged && !callsChanged && !feedChanged) {
             return;
         }
         if (destroyed) {
@@ -1148,6 +1156,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
         newsTabShown = news;
         callsTabShown = calls;
+        newsFeedLocal = local;
+        if (feedChanged && !newsChanged && newsTabShown) {
+            // [SONETA-LOCAL-FEED] The server's feed came (Premium, news_feed) or went: News is made anew with the other feed.
+            replaceFragmentAtPosition[positionNewsOrContacts()] = true;
+        }
         if (newsChanged) {
             // Chats and the page that was News or Contacts change places, each with its fragment (Chats keeps its state
             // and stays on screen if it was); then that page, of the wrong kind now, is replaced as Calls or Settings is.

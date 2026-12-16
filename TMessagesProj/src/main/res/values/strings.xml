@@ -12147,6 +12147,7 @@
     <string name="NewsTuneApply">Apply</string>
     <string name="NewsTunePreparing">Preparing your feed…</string>
     <string name="NewsTuneReady">Your feed is ready</string>
+    <string name="NewsTunePremium">For you and its tuning come with **Telegram Premium**.</string>
     <!-- [SONETA-MARKET] News: a cashtag's market card -->
     <string name="NewsMarketPastDay">Past day</string>
     <string name="NewsMarketPastWeek">Past week</string>

@@ -16,6 +16,8 @@ import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.style.CharacterStyle;
 import android.text.style.ClickableSpan;
@@ -66,11 +68,13 @@ import org.telegram.messenger.MessagesStorage;
 
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.NewsFeedMix;
+import org.telegram.messenger.NewsLocalFeed;
 import org.telegram.messenger.NewsMarket;
 import org.telegram.messenger.NewsTabBarMinimize;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.tgnet.RequestDelegate;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_feed;
@@ -96,6 +100,7 @@ import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.FormattedDateSpan;
 import org.telegram.ui.Components.URLSpanUserMention;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ColoredImageSpan;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -234,6 +239,22 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private final NewsTabBarMinimize tabBarMinimize = new NewsTabBarMinimize(dp(24));
     private final float[] scrollPositions = new float[2];
     private boolean tabBarMinimized;
+    // [SONETA-LOCAL-FEED] No feed from the server for this account (MessagesController.newsFeedAllowed()): News is Added
+    // alone, built on the device from the subscribed channels, without interests and ads. For you shows locked and Tune
+    // Your Feed's Apply shows a note: both lead to Premium, which brings the server's feed.
+    private final boolean localFeed;
+    private NewsLocalFeed local;
+
+    /** {@code localFeed}: the server gives this account no feed, so Added is built on the device and is all News shows. */
+    public NewsActivity(boolean localFeed) {
+        this.localFeed = localFeed;
+    }
+
+    /** [SONETA-LOCAL-FEED] The feed the pager shows: its position, or Added, its only page with the feed built on the device. */
+    private int currentPage() {
+        if (localFeed) return ADDED;
+        return pager != null ? pager.getCurrentPosition() : -1;
+    }
 
     private static class FeedState {
         final ArrayList<Object> items = new ArrayList<>();
@@ -271,6 +292,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public boolean onFragmentCreate() {
         if (!super.onFragmentCreate()) return false;
+        if (localFeed) local = new NewsLocalFeed(currentAccount, classGuid);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.channelNewsUpdated);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didReceiveNewMessages);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.didUpdateReactions); // [SONETA-REACTIONS]
@@ -282,7 +304,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
 
     @Override public void didReceivedNotification(int id, int account, Object... args) {
         if (id == NotificationCenter.channelNewsUpdated) {
-            loadFeed(1, true);
+            if (!localFeed) loadFeed(1, true); // a channel added to or removed from the server's feed
         } else if (id == NotificationCenter.didUpdateReactions) {
             onReactionsUpdated((Long) args[0], (Integer) args[1], (TLRPC.TL_messageReactions) args[2]);
         } else if (id == NotificationCenter.didReceiveNewMessages) {
@@ -348,10 +370,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         });
         SimpleActionBarMenu menu = simpleActionBar.createMenu();
         headerMenu = menu;
-        // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button.
+        // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button. It tunes For you, the
+        // server's: with the feed built on the device ([SONETA-LOCAL-FEED]) the panel is the same, and Apply says that
+        // tuning comes with Premium.
         tuneItem = menu.addItem(TUNE, R.drawable.news_tune);
         tuneItem.setContentDescription(getString(R.string.NewsTune));
         tunePanel = new NewsTuning.Panel(context, currentAccount, simpleActionBar.getMenuResourcesProvider());
+        tunePanel.setPremiumOnly(localFeed);
         tuneItem.addSubItem(tunePanel, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
         tuneItem.setSubMenuDelegate(new ActionBarMenuItem.ActionBarSubMenuItemDelegate() {
             @Override public void onShowSubMenu() {
@@ -420,7 +445,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 super.onTabAnimationUpdate(manual);
                 syncTabs();
                 updateSearchField();
-                int current = getCurrentPosition();
+                int current = currentPage();
                 prefetch(current);
                 if (current != lastSelectedPage) {
                     lastSelectedPage = current;
@@ -452,8 +477,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         };
         pager.setAllowDisallowInterceptTouch(false);
         pager.setAdapter(new ViewPagerFixed.Adapter() {
-            @Override public int getItemCount() { return 2; }
-            @Override public int getItemViewType(int position) { return position; }
+            // [SONETA-LOCAL-FEED] Added alone, as the pager's only page, without the server's feed.
+            @Override public int getItemCount() { return localFeed ? 1 : 2; }
+            @Override public int getItemViewType(int position) { return localFeed ? ADDED : position; }
             @Override public View createView(int viewType) {
                 FeedState state = feeds[viewType];
                 state.list = createFeedList(context, viewType);
@@ -474,12 +500,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return state.refreshLayout;
             }
             @Override public void bindView(View view, int position, int viewType) {
-                feeds[position].list.adapter.update(false);
-                if (!feeds[position].loaded) {
-                    if (!feeds[position].cacheLoaded) loadFeedCache(position);
-                    else loadFeed(position, false);
+                // The view type is the page: For you or Added.
+                feeds[viewType].list.adapter.update(false);
+                if (!feeds[viewType].loaded) {
+                    if (!feeds[viewType].cacheLoaded) loadFeedCache(viewType);
+                    else loadFeed(viewType, false);
                 }
-                updateNewPostsPill(position, false);
+                updateNewPostsPill(viewType, false);
             }
         });
         root.addView(pager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
@@ -1102,7 +1129,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             req.offset_position = refresh ? null : state.offset;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        RequestDelegate answered = (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             state.loading = false;
             if (state.refreshPending) {
@@ -1206,7 +1233,15 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 prefetch(page);
                 placeAds(page);
             });
-        }));
+        });
+        if (localFeed) {
+            // [SONETA-LOCAL-FEED] The same answers, built on the device: Added from the subscribed channels' histories
+            // (a pull loads them anew), search over their posts.
+            if (page == SEARCH) local.search(query, PAGE_SIZE, feed -> answered.run(feed, null));
+            else local.load(refresh ? null : state.offset, PAGE_SIZE, refresh, feed -> answered.run(feed, null));
+            return;
+        }
+        int requestId = getConnectionsManager().sendRequest(request, answered);
         getConnectionsManager().bindRequestToGuid(requestId, classGuid);
     }
 
@@ -1238,7 +1273,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // [NEWS-FIRST] News and Chats are swiped between: the feed stays exactly where it was (no cascade of its rows, no
         // interests block coming back) unless it loads something new.
         if (pager != null) {
-            maybeRefreshOnOpen(pager.getCurrentPosition());
+            maybeRefreshOnOpen(currentPage());
         }
     }
 
@@ -1248,7 +1283,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         resetTabBarMinimize(); // [SONETA-TABBAR]
         checkFontSize();
         if (wasSelected && pager != null) {
-            maybeRefreshOnOpen(pager.getCurrentPosition());
+            maybeRefreshOnOpen(currentPage());
         }
     }
 
@@ -1286,6 +1321,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         state.readPosition = position;
         getMessagesStorage().updateNewsFeedState(1, state.offset, state.readPosition);
         updateNewPostsPill(1, true);
+        if (localFeed) return; // [SONETA-LOCAL-FEED] the device's own Added: its read mark stays on the device
         if (state.readRunnable != null) AndroidUtilities.cancelRunOnUIThread(state.readRunnable);
         AndroidUtilities.runOnUIThread(state.readRunnable = () -> {
             state.readRunnable = null;
@@ -1364,6 +1400,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private void loadCategories() {
+        // [SONETA-LOCAL-FEED] Without the server's feed the topics are only Tune's rows: For you is Premium's.
         if (categoriesLoading || destroyed) return;
         categoriesLoading = true;
         categoriesError = false;
@@ -1373,6 +1410,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             if (!(response instanceof TL_feed.TL_interestCategories)) {
                 categoriesError = true;
                 update(feeds[0]);
+                if (tuneItem != null && tuneItem.isSubMenuShowing()) bindTunePanel(); // [SONETA-LOCAL-FEED] its note
                 return;
             }
             TL_feed.TL_interestCategories result = (TL_feed.TL_interestCategories) response;
@@ -1406,7 +1444,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     private boolean isInterestsButtonVisible() {
-        if (searching || pager != null && pager.getCurrentPosition() != 0) return false;
+        if (searching || pager != null && currentPage() != 0) return false;
         return savingCategories || hasCategories(feeds[0]) && !categories.isEmpty() && !selectedCategories.isEmpty() && !selectedCategories.equals(savedCategories);
     }
 
@@ -1541,7 +1579,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /* [SONETA-TABBAR] The main tab bar folds into a circle as a feed scrolls down (as Soneta for iOS's) */
 
     private void updateTabBarMinimize(int page) {
-        if (pager == null || page != pager.getCurrentPosition() || searching) return;
+        if (pager == null || page != currentPage() || searching) return;
         UniversalRecyclerView list = feeds[page].list;
         if (list == null) return;
         // Near the top the bar is always whole.
@@ -1585,6 +1623,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         double[] shares = NewsFeedMix.startShares(ids, NewsFeedMix.load(currentAccount), savedCategories);
         tunePanel.updateColors();
         tunePanel.bind(new ArrayList<>(categories), shares, tuneActions);
+        // [SONETA-LOCAL-FEED] No topics for an account without the server's feed: the note at once.
+        if (localFeed && categoriesError && categories.isEmpty()) tunePanel.showPremiumNote(false);
     }
 
     private final NewsTuning.Actions tuneActions = new NewsTuning.Actions() {
@@ -1600,7 +1640,21 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         @Override public void close() {
             if (tuneItem != null) tuneItem.closeSubMenu();
         }
+
+        @Override public void premium() {
+            if (tuneItem != null) tuneItem.closeSubMenu();
+            showPremium();
+        }
     };
+
+    /**
+     * [SONETA-LOCAL-FEED] For you and Tune Your Feed are the server's feed, which comes with Premium: its subscription
+     * page, as a sheet over News.
+     */
+    private void showPremium() {
+        if (getParentActivity() == null) return;
+        showAsSheet(new PremiumPreviewFragment("news_feed"));
+    }
 
     /**
      * Apply: the mix is stored, the categories it turns on (5 % or more) are set and For you reloads from its top, under
@@ -1648,7 +1702,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     }
 
     @Override public void onParentScrollToTop() {
-        int page = searchResultsVisible ? SEARCH : pager != null ? pager.getCurrentPosition() : -1;
+        int page = searchResultsVisible ? SEARCH : currentPage();
         if (page < 0 || feeds[page].list == null) return;
         if (page == 1 && feeds[1].hasNewer) {
             onNewPostsPillClick(1);
@@ -1769,6 +1823,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         prefetches.clear();
         hidePreviewBlur(); // News dropped under its preview (news_feed turned off): the tab bar comes back
         destroyed = true;
+        if (local != null) local.destroy();
         AndroidUtilities.cancelRunOnUIThread(telemetryTick);
         timed.close();
         for (FeedReports.Reads r : reads) r.finish();
@@ -1826,8 +1881,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private void showPostMenu(int page, View cell, MessageObject message, ArrayList<MessageObject> album, float x, float y, Utilities.Callback<FeedPostMenu> reactions) {
         if (isRowMorphing(page, message) || fragmentView == null || getParentActivity() == null) return;
         if (postMenu != null && postMenu.isShowing()) return;
-        // Added is the user's own channels; only recommendations take feedback.
-        boolean recommended = page != 1;
+        // Added is the user's own channels; only recommendations take feedback. [SONETA-LOCAL-FEED] Without the server's
+        // feed, search is over the user's own channels too.
+        boolean recommended = page != ADDED && !localFeed;
         ArrayList<MessageObject> messages = album != null && !album.isEmpty() ? album : new ArrayList<>(Collections.singletonList(message));
         if (!isRowExpanded(page, message)) {
             showPostChatPreview(page, message, messages, recommended);
@@ -2600,7 +2656,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     // MARK: [NEWS-ADS] sponsored posts from the server
 
     private NewsAds.Queue adQueue(int page) {
-        if (page < 0 || page >= adQueues.length) return null;
+        if (page < 0 || page >= adQueues.length || localFeed) return null; // [SONETA-LOCAL-FEED] the feed's ads are the server's
         if (adQueues[page] == null) adQueues[page] = new NewsAds.Queue(currentAccount, page == 0);
         return adQueues[page];
     }
@@ -3144,7 +3200,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private boolean isRowSwipeCandidate(boolean forward) {
         // Rows reveal Expand / Collapse by a swipe toward the start of the line.
         if (LocaleController.isRTL != forward) return false;
-        UniversalRecyclerView list = searchResultsVisible ? feeds[SEARCH].list : pager != null ? feeds[pager.getCurrentPosition()].list : null;
+        UniversalRecyclerView list = searchResultsVisible ? feeds[SEARCH].list : pager != null ? feeds[currentPage()].list : null;
         return list instanceof FeedList && ((FeedList) list).isSwipeCandidate();
     }
 
@@ -3792,8 +3848,8 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /** As in the chat list: the pill rides up with the feed and fades as it passes under the header. */
     private void updateSearchField() {
         if (searchField == null || pager == null) return;
-        int current = pager.getCurrentPosition();
-        float position = pager.getPositionAnimated();
+        int current = currentPage();
+        float position = localFeed ? current : pager.getPositionAnimated(); // [SONETA-LOCAL-FEED] one page: no swipe
         float offset = Math.abs(position - current);
         int next = position > current ? current + 1 : current - 1;
         float collapse = AndroidUtilities.lerp(searchFieldCollapse(current), searchFieldCollapse(next), offset);
@@ -3870,6 +3926,11 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         view.setPadding(0, dp(7), 0, dp(7));
         view.setDelegate(new FilterTabsView.FilterTabsViewDelegate() {
             @Override public void onPageSelected(FilterTabsView.Tab tab, boolean forward) {
+                if (tab.isLocked) { // [SONETA-LOCAL-FEED] For you without Premium
+                    view.shakeLock(tab.id);
+                    showPremium();
+                    return;
+                }
                 if (pager != null) pager.scrollToPosition(tab.id);
             }
             @Override public void onPageScrolled(float progress) {}
@@ -3891,10 +3952,18 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                 return !searching;
             }
         });
-        view.addTab(0, 0, getString(R.string.NewsForYou), false, false, false);
-        view.addTab(1, 1, getString(R.string.Added), false, false, false);
+        // [SONETA-LOCAL-FEED] Without the server's feed For you is locked: a tap shows Premium, Added stays the page.
+        view.setLockInTitle(true);
+        CharSequence forYou = getString(R.string.NewsForYou);
+        if (localFeed) {
+            SpannableStringBuilder locked = new SpannableStringBuilder("l ").append(forYou);
+            locked.setSpan(new ColoredImageSpan(R.drawable.msg_mini_lock3), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            forYou = locked;
+        }
+        view.addTab(0, 0, forYou, false, false, localFeed);
+        view.addTab(ADDED, ADDED, getString(R.string.Added), false, false, false);
         view.finishAddingTabs(false);
-        view.selectTabWithId(0, 1f);
+        view.selectTabWithId(currentPage() >= 0 ? currentPage() : 0, 1f);
         return view;
     }
 
@@ -4038,7 +4107,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
             req.offset_position = null;
             request = req;
         }
-        int requestId = getConnectionsManager().sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+        RequestDelegate answered = (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (destroyed) return;
             state.openRefreshInFlight = false;
             if (state.loading && state.refreshing) return;
@@ -4159,7 +4228,13 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
                     }
                 }
             }
-        }));
+        });
+        if (localFeed) {
+            // [SONETA-LOCAL-FEED] The newest page built on the device: only channels with a newer message are asked again.
+            local.load(null, PAGE_SIZE, false, feed -> answered.run(feed, null));
+            return;
+        }
+        int requestId = getConnectionsManager().sendRequest(request, answered);
         getConnectionsManager().bindRequestToGuid(requestId, classGuid);
     }
 
@@ -4229,7 +4304,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /** Port of Telegram iOS NewsForYouNewPosts.noteVisible: posts wholly on screen and below are marked seen. */
     private void trackNewPostsSeen(int page) {
         if (destroyed || searching || page != 0 && page != 1) return;
-        if (pager != null && pager.getCurrentPosition() != page) return;
+        if (pager != null && currentPage() != page) return;
         FeedState state = feeds[page];
         if (state.unseenNewPosts.isEmpty() || state.list == null || state.list.getChildCount() == 0) return;
         UniversalRecyclerView list = state.list;
@@ -4383,6 +4458,10 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     /** Moves the tabs' indicator with a swipe, and settles it where the pager lands; a tapped tab animates its own. */
     private void syncTabs() {
         if (tabs == null || pager == null || tabs.isAnimatingIndicator()) return;
+        if (localFeed) {
+            tabs.selectTabWithId(ADDED, 1f);
+            return;
+        }
         int current = pager.getCurrentPosition();
         float position = pager.getPositionAnimated();
         float offset = Math.abs(position - current);
