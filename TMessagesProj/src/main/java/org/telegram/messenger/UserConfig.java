@@ -409,6 +409,10 @@ public class UserConfig extends BaseController {
         }
     }
 
+    public SharedPreferences getReadLaterPreferences() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("read_later_" + currentAccount, Context.MODE_PRIVATE);
+    }
+
     public SharedPreferences getPreferences() {
         if (currentAccount == 0) {
             return ApplicationLoader.applicationContext.getSharedPreferences("userconfing", Context.MODE_PRIVATE);
@@ -460,6 +464,7 @@ public class UserConfig extends BaseController {
     }
 
     public void clearConfig() {
+        getReadLaterPreferences().edit().clear().apply();
         getPreferences().edit().clear().apply();
 
         sharingMyLocationUntil = 0;

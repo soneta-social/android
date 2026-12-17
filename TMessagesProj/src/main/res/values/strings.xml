@@ -12156,4 +12156,14 @@
     <string name="NewsMarketPastYear">Past year</string>
     <string name="NewsMarketLine">Line</string>
     <string name="NewsMarketCandles">Candles</string>
+    <string name="ReadLater">Read later</string>
+    <string name="ReadLaterRemove">Remove from Read later</string>
+    <string name="ReadLaterSaved">Saved for later</string>
+    <string name="ReadLaterRemoved">Removed from Read later</string>
+    <string name="ReadLaterUnread">Unread</string>
+    <string name="ReadLaterRead">Read</string>
+    <string name="ReadLaterEmpty">Choose “Read later” from a chat or news post menu to save text on this device.</string>
+    <string name="ReaderSmaller">Decrease font size</string>
+    <string name="ReaderLarger">Increase font size</string>
+    <string name="ReaderReveal">Reveal spoilers</string>
 </resources>

@@ -227,6 +227,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
     private boolean wasSelected;
     private int lastSelectedPage = -1;
     // [SONETA-TUNE] The header's sparkles and the menu they open: the feed's mix of topics (Soneta for iOS's panel).
+    private static final int READ_LATER = 3;
     private static final int TUNE = 2;
     private SimpleActionBarMenuItem tuneItem;
     private NewsTuning.Panel tunePanel;
@@ -364,6 +365,12 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // A glass header as in Settings: Compact / Expanded on the left, For you / Added in the middle, Tune on the right.
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) {
+                if (id == READ_LATER) {
+                    ReadLaterActivity queue = new ReadLaterActivity();
+                    queue.setCurrentAccount(currentAccount);
+                    presentFragment(queue);
+                    return;
+                }
                 if (id == -1 && NewsAds.CONSTRUCTOR) showAdsMenu(); // [NEWS-ADS] the trial ads' constructor in the left corner
                 else if (id == -1) setExpandedMode(!expandedMode); // [SONETA-BUBBLES] the left corner's switch
             }
@@ -373,6 +380,7 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         // [SONETA-TUNE] The sparkles open "Tune Your Feed" across the screen, out of the button. It tunes For you, the
         // server's: with the feed built on the device ([SONETA-LOCAL-FEED]) the panel is the same, and Apply says that
         // tuning comes with Premium.
+        menu.addItem(READ_LATER, R.drawable.menu_browser_bookmarks).setContentDescription(getString(R.string.ReadLater));
         tuneItem = menu.addItem(TUNE, R.drawable.news_tune);
         tuneItem.setContentDescription(getString(R.string.NewsTune));
         tunePanel = new NewsTuning.Panel(context, currentAccount, simpleActionBar.getMenuResourcesProvider());
@@ -1953,6 +1961,9 @@ public class NewsActivity extends BaseFragment implements MainTabsActivity.TabFr
         }
         if (!noforwards && !message.isSponsored() && !message.isLiveLocation()) {
             menu.add(R.drawable.msg_forward, getString(R.string.Forward), () -> forward(page, message, messages));
+        }
+        if (!noforwardsOrPaidMedia && ReadLaterActivity.canSave(message)) {
+            menu.add(R.drawable.menu_browser_bookmarks, getString(ReadLaterActivity.label(message)), () -> ReadLaterActivity.toggle(this, message));
         }
         boolean waits = addTranslate(menu, chat, message, group, noforwardsOrPaidMedia, onDetected);
         if (ExtendedFeatures.get().hasEditHistory(message)) {

@@ -283,4 +283,14 @@
     <string name="NewsMarketPastYear">За год</string>
     <string name="NewsMarketLine">Линия</string>
     <string name="NewsMarketCandles">Свечи</string>
+    <string name="ReadLater">Прочитать позже</string>
+    <string name="ReadLaterRemove">Убрать из «Прочитать позже»</string>
+    <string name="ReadLaterSaved">Сохранено на потом</string>
+    <string name="ReadLaterRemoved">Убрано из «Прочитать позже»</string>
+    <string name="ReadLaterUnread">Непрочитанные</string>
+    <string name="ReadLaterRead">Прочитанные</string>
+    <string name="ReadLaterEmpty">Выберите «Прочитать позже» в меню сообщения или публикации в новостях, чтобы сохранить текст на этом устройстве.</string>
+    <string name="ReaderSmaller">Уменьшить шрифт</string>
+    <string name="ReaderLarger">Увеличить шрифт</string>
+    <string name="ReaderReveal">Показать спойлеры</string>
 </resources>
