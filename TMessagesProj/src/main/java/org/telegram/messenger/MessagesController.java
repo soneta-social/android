@@ -14637,6 +14637,21 @@ public class MessagesController extends BaseController implements NotificationCe
         });
     }
 
+    /**
+     * Remembers the pts of a channel whose history came from a direct messages.getHistory request,
+     * as processLoadedMessages does for chats, so that short polling can follow the channel.
+     */
+    public void putChannelPtsIfUnknown(long channelId, int pts) {
+        if (pts <= 0) {
+            return;
+        }
+        Utilities.stageQueue.postRunnable(() -> {
+            if (channelsPts.get(channelId) == 0 && getMessagesStorage().getChannelPtsSync(channelId) == 0) {
+                channelsPts.put(channelId, pts);
+            }
+        });
+    }
+
     public void startShortPoll(TLRPC.Chat chat, int guid, boolean stop) {
         startShortPoll(chat, guid, stop, null);
     }

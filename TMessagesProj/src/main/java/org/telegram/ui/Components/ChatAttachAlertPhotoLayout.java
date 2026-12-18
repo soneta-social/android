@@ -313,7 +313,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 if (view instanceof PhotoAttachPhotoCell) {
                     int tag = (Integer) view.getTag();
                     if (tag == index) {
-                        if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                        if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                             ((PhotoAttachPhotoCell) view).setChecked(num, add, false);
                         } else {
                             ((PhotoAttachPhotoCell) view).setChecked(-1, add, false);
@@ -328,7 +328,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 if (view instanceof PhotoAttachPhotoCell) {
                     int tag = (Integer) view.getTag();
                     if (tag == index) {
-                        if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                        if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                             ((PhotoAttachPhotoCell) view).setChecked(num, add, false);
                         } else {
                             ((PhotoAttachPhotoCell) view).setChecked(-1, add, false);
@@ -620,14 +620,13 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
         @Override
         public long getDialogId() {
-            if (parentAlert.baseFragment instanceof ChatActivity)
-                return ((ChatActivity) parentAlert.baseFragment).getDialogId();
+            if (parentAlert.isChatComposer()) return parentAlert.getDialogId();
             return super.getDialogId();
         }
 
         @Override
         public boolean canMoveCaptionAbove() {
-            return parentAlert != null && parentAlert.baseFragment instanceof ChatActivity;
+            return parentAlert != null && parentAlert.isChatComposer();
         }
         @Override
         public boolean isCaptionAbove() {
@@ -652,7 +651,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     };
 
     protected void updateCheckedPhotoIndices() {
-        if (!(parentAlert.baseFragment instanceof ChatActivity)) {
+        if (!parentAlert.isChatComposer()) {
             return;
         }
         int count = gridView.getChildCount();
@@ -680,7 +679,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     protected void updateCheckedPhotos() {
-        if (!(parentAlert.baseFragment instanceof ChatActivity)) {
+        if (!parentAlert.isChatComposer()) {
             return;
         }
         int count = gridView.getChildCount();
@@ -698,7 +697,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 MediaController.PhotoEntry photoEntry = getPhotoEntryAtPosition(position);
                 cell.setHasSpoiler(photoEntry != null && photoEntry.hasSpoiler);
                 cell.setHighQuality(photoEntry != null && photoEntry.isHighQuality());
-                if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                     cell.setChecked(photoEntry != null ? selectedPhotosOrder.indexOf(photoEntry.imageId) : -1, photoEntry != null && selectedPhotos.containsKey(photoEntry.imageId), true);
                 } else {
                     cell.setChecked(-1, photoEntry != null && selectedPhotos.containsKey(photoEntry.imageId), true);
@@ -720,7 +719,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 MediaController.PhotoEntry photoEntry = getPhotoEntryAtPosition(position);
                 cell.setHasSpoiler(photoEntry != null && photoEntry.hasSpoiler);
                 cell.setHighQuality(photoEntry != null && photoEntry.isHighQuality());
-                if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                     cell.setChecked(photoEntry != null ? selectedPhotosOrder.indexOf(photoEntry.imageId) : -1, photoEntry != null && selectedPhotos.containsKey(photoEntry.imageId), true);
                 } else {
                     cell.setChecked(-1, photoEntry != null && selectedPhotos.containsKey(photoEntry.imageId), true);
@@ -1323,7 +1322,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
 
             @Override
             public boolean shutterLongPressed() {
-                if (parentAlert.avatarPicker != 2 && !(parentAlert.baseFragment instanceof ChatActivity) || takingPhoto || parentAlert.destroyed || cameraView == null) {
+                if (parentAlert.avatarPicker != 2 && !parentAlert.isChatComposer() || takingPhoto || parentAlert.destroyed || cameraView == null) {
                     return false;
                 }
                 if (parentAlert.isStickerMode) {
@@ -2825,7 +2824,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
     }
 
     private boolean shouldLoadAllMedia() {
-        return includeVideosInGallery || !parentAlert.isPhotoPicker && (parentAlert.baseFragment instanceof ChatActivity || parentAlert.storyMediaPicker || parentAlert.avatarPicker == 2);
+        return includeVideosInGallery || !parentAlert.isPhotoPicker && (parentAlert.isChatComposer() || parentAlert.storyMediaPicker || parentAlert.avatarPicker == 2);
     }
 
     public void showCamera() {
@@ -3483,7 +3482,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     MediaController.PhotoEntry photoEntry = getPhotoEntryAtPosition(position);
                     if (photoEntry != null) {
                         cell.setPhotoEntry(photoEntry, selectedPhotos.size() > 1, adapter.needCamera && selectedAlbumEntry == galleryAlbumEntry, position == adapter.getItemCount() - 1, parentAlert != null && parentAlert.allowLivePhotos);
-                        if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                        if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                             cell.setChecked(selectedPhotosOrder.indexOf(photoEntry.imageId), selectedPhotos.containsKey(photoEntry.imageId), false);
                         } else {
                             cell.setChecked(-1, selectedPhotos.containsKey(photoEntry.imageId), false);
@@ -3836,7 +3835,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         }
         final boolean hasSpoiler = count > 0 && getStarsPrice() <= 0 && (parentAlert == null || parentAlert.baseFragment instanceof ChatActivity && !((ChatActivity) parentAlert.baseFragment).isSecretChat());
-        final boolean hasCaption = count > 0 && parentAlert != null && parentAlert.hasCaption() && parentAlert.baseFragment instanceof ChatActivity;
+        final boolean hasCaption = count > 0 && parentAlert != null && parentAlert.hasCaption() && parentAlert.isChatComposer();
         final boolean hasStars = count > 0 && (parentAlert != null && parentAlert.baseFragment instanceof ChatActivity && ChatObject.isChannelAndNotMegaGroup(((ChatActivity) parentAlert.baseFragment).getCurrentChat()) && ((ChatActivity) parentAlert.baseFragment).getCurrentChatInfo() != null && ((ChatActivity) parentAlert.baseFragment).getCurrentChatInfo().paid_media_allowed);
         if (!hasSpoiler) {
             spoilerItem.setText(LocaleController.getString(R.string.EnablePhotoSpoiler));
@@ -4687,9 +4686,8 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                 }
                 boolean added = !selectedPhotos.containsKey(photoEntry.imageId);
                 if (added && parentAlert.maxSelectedPhotos >= 0 && selectedPhotos.size() >= parentAlert.maxSelectedPhotos) {
-                    if (parentAlert.allowOrder && parentAlert.baseFragment instanceof ChatActivity) {
-                        ChatActivity chatActivity = (ChatActivity) parentAlert.baseFragment;
-                        TLRPC.Chat chat = chatActivity.getCurrentChat();
+                    if (parentAlert.allowOrder && parentAlert.isChatComposer()) {
+                        TLRPC.Chat chat = parentAlert.getChat();
                         if (chat != null && !ChatObject.hasAdminRights(chat) && chat.slowmode_enabled) {
                             if (alertOnlyOnce != 2) {
                                 AlertsCreator.createSimpleAlert(getContext(), LocaleController.getString(R.string.Slowmode), LocaleController.getString(R.string.SlowmodeSelectSendError), resourcesProvider).show();
@@ -4702,7 +4700,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                     return;
                 }
                 int num = added ? selectedPhotosOrder.size() : -1;
-                if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                     v.setChecked(num, added, true);
                 } else {
                     v.setChecked(-1, added, true);
@@ -4800,7 +4798,7 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
                         return;
                     }
                     cell.setPhotoEntry(photoEntry, selectedPhotos.size() > 1, needCamera && selectedAlbumEntry == galleryAlbumEntry, position == getItemCount() - 1, parentAlert != null && parentAlert.allowLivePhotos);
-                    if (parentAlert.baseFragment instanceof ChatActivity && parentAlert.allowOrder) {
+                    if (parentAlert.isChatComposer() && parentAlert.allowOrder) {
                         cell.setChecked(selectedPhotosOrder.indexOf(photoEntry.imageId), selectedPhotos.containsKey(photoEntry.imageId), false);
                     } else {
                         cell.setChecked(-1, selectedPhotos.containsKey(photoEntry.imageId), false);

@@ -8,6 +8,7 @@ import static org.telegram.ui.Components.Premium.LimitReachedBottomSheet.TYPE_AC
 import org.telegram.messenger.FileLog;
 import android.animation.Animator;
 import android.content.Context;
+import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -61,6 +62,7 @@ import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
+import org.telegram.ui.Components.SharedMediaLayout;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -864,6 +866,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private DialogsActivity dialogsActivity;
 
     @Override
+    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SharedMediaLayout.WALL_ATTACHMENT_REQUEST) {
+            BaseFragment page = getCurrentVisibleFragment();
+            if (page instanceof ProfileActivity) {
+                page.onActivityResultFragment(requestCode, resultCode, data);
+                return;
+            }
+        }
+        super.onActivityResultFragment(requestCode, resultCode, data);
+    }
+
+    @Override
     public boolean onBackPressed(boolean invoked) {
         final boolean result = super.onBackPressed(invoked);
         if (result) {
@@ -1303,6 +1317,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final float factor = animatorTabsVisible.getFloatValue();
         final float scale = lerp(0.85f, 1f, factor);
 
+        // The wrapper has its own click listener. A hidden bar must pass touches to the panel below.
+        tabsViewWrapper.setVisibility(factor > 0 ? View.VISIBLE : View.INVISIBLE);
         tabsViewWrapper.setTranslationY(lerp(hiddenY, normalY, factor));
         tabsView.setClickable(factor > 1);
         tabsView.setEnabled(factor > 1);

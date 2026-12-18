@@ -848,10 +848,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
                         keyboardHeightLand = MessagesController.getGlobalEmojiSettings().getInt("kbd_height_land3", dp(200));
                     }
                 }
-                currentHeight = (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y ? keyboardHeightLand : keyboardHeight) + (includeNavigationBar ? AndroidUtilities.navigationBarHeight : 0);
-                if (emojiExpanded) {
-                    currentHeight = Math.min(currentHeight + dp(200), AndroidUtilities.displaySize.y);
-                }
+                currentHeight = getKeyboardHeight();
             }
 
             FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) currentView.getLayoutParams();
@@ -949,6 +946,14 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
 
     }
 
+    protected boolean allowStickerPanel() {
+        return false;
+    }
+
+    protected TLRPC.ChatFull getEmojiChatInfo() {
+        return null;
+    }
+
     protected boolean allowSearch() {
         return false;
     }
@@ -967,7 +972,8 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
         if (emojiView != null) {
             return;
         }
-        emojiView = new EmojiView(parentFragment, allowAnimatedEmoji, false, false, getContext(), allowSearch(), null, null, currentStyle != STYLE_STORY && currentStyle != STYLE_PHOTOVIEWER && currentStyle != STYLE_CALL, resourcesProvider, false, glassDesignForEmojiView) {
+        boolean media = allowStickerPanel();
+        emojiView = new EmojiView(parentFragment, allowAnimatedEmoji, media, media, getContext(), allowSearch(), getEmojiChatInfo(), null, currentStyle != STYLE_STORY && currentStyle != STYLE_PHOTOVIEWER && currentStyle != STYLE_CALL, resourcesProvider, false, glassDesignForEmojiView) {
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
                 if (currentStyle == STYLE_STORY || currentStyle == STYLE_PHOTOVIEWER) {
@@ -1004,137 +1010,143 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
         if (AndroidUtilities.isTablet()) {
             emojiView.setForseMultiwindowLayout(true);
         }
-        emojiView.setDelegate(new EmojiView.EmojiViewDelegate() {
-            @Override
-            public boolean onBackspace() {
-                if (editText.length() == 0) {
-                    return false;
-                }
-                editText.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
-                return true;
-            }
-
-            @Override
-            public void onSearchOpenClose(int type) {
-                if (!allowSearch()) return;
-                emojiExpanded = type != 0;
-                updatedEmojiExpanded();
-                if (sizeNotifierLayout != null) {
-                    sizeNotifierLayout.notifyHeightChanged();
-                }
-            }
-
-            @Override
-            public boolean isSearchOpened() {
-                return emojiExpanded;
-            }
-
-            @Override
-            public void onAnimatedEmojiUnlockClick() {
-                BaseFragment fragment = parentFragment;
-                if (fragment == null) {
-                    fragment = new BaseFragment() {
-                        @Override
-                        public int getCurrentAccount() {
-                            return currentAccount;
-                        }
-
-                        @Override
-                        public Context getContext() {
-                            return EditTextEmoji.this.getContext();
-                        }
-
-                        @Override
-                        public Activity getParentActivity() {
-                            Context context = getContext();
-                            while (context instanceof ContextWrapper) {
-                                if (context instanceof Activity) {
-                                    return (Activity) context;
-                                }
-                                context = ((ContextWrapper) context).getBaseContext();
-                            }
-                            return null;
-                        }
-
-                        @Override
-                        public Dialog getVisibleDialog() {
-                            return new Dialog(EditTextEmoji.this.getContext()) {
-                                @Override
-                                public void dismiss() {
-                                    hidePopup(false);
-                                    closeParent();
-                                }
-                            };
-                        }
-                    };
-                    new PremiumFeatureBottomSheet(fragment, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false).show();
-                } else {
-                    fragment.showDialog(new PremiumFeatureBottomSheet(fragment, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false));
-                }
-            }
-
-            @Override
-            public void onEmojiSelected(String symbol) {
-                int i = editText.getSelectionEnd();
-                if (i < 0) {
-                    i = 0;
-                }
-                try {
-                    innerTextChange = 2;
-                    CharSequence localCharSequence = Emoji.replaceEmoji(symbol, editText.getPaint().getFontMetricsInt(), false);
-                    editText.setText(editText.getText().insert(i, localCharSequence));
-                    int j = i + localCharSequence.length();
-                    editText.setSelection(j, j);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                } finally {
-                    innerTextChange = 0;
-                }
-            }
-
-            @Override
-            public void onCustomEmojiSelected(long documentId, TLRPC.Document document,  String emoticon, boolean isRecent) {
-                int i = editText.getSelectionEnd();
-                if (i < 0) {
-                    i = 0;
-                }
-
-                try {
-                    innerTextChange = 2;
-                    SpannableString spannable = new SpannableString(emoticon);
-                    AnimatedEmojiSpan span;
-                    if (document != null) {
-                        span = new AnimatedEmojiSpan(document, editText.getPaint().getFontMetricsInt());
-                    } else {
-                        span = new AnimatedEmojiSpan(documentId, editText.getPaint().getFontMetricsInt());
-                    }
-                    span.cacheType = emojiView.emojiCacheType;
-                    spannable.setSpan(span, 0, spannable.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    editText.setText(editText.getText().insert(i, spannable));
-                    int j = i + spannable.length();
-                    editText.setSelection(j, j);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                } finally {
-                    innerTextChange = 0;
-                }
-            }
-
-            @Override
-            public void onClearEmojiRecent() {
-                AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
-                builder.setTitle(LocaleController.getString(R.string.ClearRecentEmojiTitle));
-                builder.setMessage(LocaleController.getString(R.string.ClearRecentEmojiText));
-                builder.setPositiveButton(LocaleController.getString(R.string.ClearButton), (dialogInterface, i) -> emojiView.clearRecentEmoji());
-                builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
-                if (parentFragment != null) {
-                    parentFragment.showDialog(builder.create());
-                } else {
-                    builder.show();
-                }
-            }
-        });
+        emojiView.setDelegate(createEmojiDelegate());
         sizeNotifierLayout.addView(emojiView);
+    }
+
+    protected EmojiView.EmojiViewDelegate createEmojiDelegate() {
+        return new EmojiDelegate();
+    }
+
+    protected class EmojiDelegate implements EmojiView.EmojiViewDelegate {
+        @Override
+        public boolean onBackspace() {
+            if (editText.length() == 0) {
+                return false;
+            }
+            editText.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL));
+            return true;
+        }
+
+        @Override
+        public void onSearchOpenClose(int type) {
+            if (!allowSearch()) return;
+            emojiExpanded = type != 0;
+            updatedEmojiExpanded();
+            if (sizeNotifierLayout != null) {
+                sizeNotifierLayout.notifyHeightChanged();
+            }
+        }
+
+        @Override
+        public boolean isSearchOpened() {
+            return emojiExpanded;
+        }
+
+        @Override
+        public void onAnimatedEmojiUnlockClick() {
+            BaseFragment fragment = parentFragment;
+            if (fragment == null) {
+                fragment = new BaseFragment() {
+                    @Override
+                    public int getCurrentAccount() {
+                        return currentAccount;
+                    }
+
+                    @Override
+                    public Context getContext() {
+                        return EditTextEmoji.this.getContext();
+                    }
+
+                    @Override
+                    public Activity getParentActivity() {
+                        Context context = getContext();
+                        while (context instanceof ContextWrapper) {
+                            if (context instanceof Activity) {
+                                return (Activity) context;
+                            }
+                            context = ((ContextWrapper) context).getBaseContext();
+                        }
+                        return null;
+                    }
+
+                    @Override
+                    public Dialog getVisibleDialog() {
+                        return new Dialog(EditTextEmoji.this.getContext()) {
+                            @Override
+                            public void dismiss() {
+                                hidePopup(false);
+                                closeParent();
+                            }
+                        };
+                    }
+                };
+                new PremiumFeatureBottomSheet(fragment, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false).show();
+            } else {
+                fragment.showDialog(new PremiumFeatureBottomSheet(fragment, PremiumPreviewFragment.PREMIUM_FEATURE_ANIMATED_EMOJI, false));
+            }
+        }
+
+        @Override
+        public void onEmojiSelected(String symbol) {
+            int i = editText.getSelectionEnd();
+            if (i < 0) {
+                i = 0;
+            }
+            try {
+                innerTextChange = 2;
+                CharSequence localCharSequence = Emoji.replaceEmoji(symbol, editText.getPaint().getFontMetricsInt(), false);
+                editText.setText(editText.getText().insert(i, localCharSequence));
+                int j = i + localCharSequence.length();
+                editText.setSelection(j, j);
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                innerTextChange = 0;
+            }
+        }
+
+        @Override
+        public void onCustomEmojiSelected(long documentId, TLRPC.Document document,  String emoticon, boolean isRecent) {
+            int i = editText.getSelectionEnd();
+            if (i < 0) {
+                i = 0;
+            }
+
+            try {
+                innerTextChange = 2;
+                SpannableString spannable = new SpannableString(emoticon);
+                AnimatedEmojiSpan span;
+                if (document != null) {
+                    span = new AnimatedEmojiSpan(document, editText.getPaint().getFontMetricsInt());
+                } else {
+                    span = new AnimatedEmojiSpan(documentId, editText.getPaint().getFontMetricsInt());
+                }
+                span.cacheType = emojiView.emojiCacheType;
+                spannable.setSpan(span, 0, spannable.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                editText.setText(editText.getText().insert(i, spannable));
+                int j = i + spannable.length();
+                editText.setSelection(j, j);
+            } catch (Exception e) {
+                FileLog.e(e);
+            } finally {
+                innerTextChange = 0;
+            }
+        }
+
+        @Override
+        public void onClearEmojiRecent() {
+            AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), resourcesProvider);
+            builder.setTitle(LocaleController.getString(R.string.ClearRecentEmojiTitle));
+            builder.setMessage(LocaleController.getString(R.string.ClearRecentEmojiText));
+            builder.setPositiveButton(LocaleController.getString(R.string.ClearButton), (dialogInterface, i) -> emojiView.clearRecentEmoji());
+            builder.setNegativeButton(LocaleController.getString(R.string.Cancel), null);
+            if (parentFragment != null) {
+                parentFragment.showDialog(builder.create());
+            } else {
+                builder.show();
+            }
+        }
     }
 
     protected void updatedEmojiExpanded() {}
@@ -1154,7 +1166,11 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
         if (keyboardHost != null) {
             return keyboardHost.getEmojiPanelHeight(emojiExpanded);
         }
-        int h = (AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y ? keyboardHeightLand : keyboardHeight) + (includeNavigationBar ? AndroidUtilities.navigationBarHeight : 0);
+        return getPanelHeight(AndroidUtilities.displaySize.x > AndroidUtilities.displaySize.y);
+    }
+
+    protected int getPanelHeight(boolean landscape) {
+        int h = (landscape ? keyboardHeightLand : keyboardHeight) + (includeNavigationBar ? AndroidUtilities.navigationBarHeight : 0);
         if (emojiExpanded) {
             h = Math.min(h + dp(200), AndroidUtilities.displaySize.y);
         }
@@ -1179,10 +1195,7 @@ public class EditTextEmoji extends FrameLayout implements NotificationCenter.Not
             if (keyboardHost != null) {
                 newHeight = keyboardHost.getEmojiPanelHeight(emojiExpanded);
             } else {
-                newHeight = (isWidthGreater ? keyboardHeightLand : keyboardHeight) + (includeNavigationBar ? AndroidUtilities.navigationBarHeight : 0);
-                if (emojiExpanded) {
-                    newHeight = Math.min(newHeight + dp(200), AndroidUtilities.displaySize.y);
-                }
+                newHeight = getPanelHeight(isWidthGreater);
             }
 
             final int newWidth = keyboardHost != null ? LayoutParams.MATCH_PARENT : AndroidUtilities.displaySize.x;
