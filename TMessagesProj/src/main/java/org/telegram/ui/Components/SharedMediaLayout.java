@@ -204,6 +204,34 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     public static final int TAB_BOT_PREVIEWS = 13;
     public static final int TAB_GIFTS = 14;
     public static final int TAB_POLL = 15;
+    public static final int TAB_WALL = 16;
+    public static final int WALL_PHOTO_REQUEST = 7341;
+    private ProfileWallAdapter wallAdapter;
+
+    public boolean closeWallEmoji(boolean invoked) {
+        return wallAdapter != null && wallAdapter.composer.closeEmoji(invoked);
+    }
+
+    public void onWallPermissionsResult(int code, String[] permissions, int[] results) {
+        if (wallAdapter != null) wallAdapter.onPermissionsResult(code, permissions, results);
+    }
+
+    public boolean isWallInputFocused() {
+        return wallAdapter != null && wallAdapter.composer.hasFocus();
+    }
+
+    public void onWallPhotoResult(android.net.Uri uri) {
+        if (wallAdapter != null) wallAdapter.photoResult(uri);
+    }
+
+    public void setWall(long chatId) {
+        if ((wallAdapter == null ? 0 : wallAdapter.chatId) == chatId) return;
+        if (wallAdapter != null) wallAdapter.dispose();
+        wallAdapter = chatId == 0 ? null : new ProfileWallAdapter(profileActivity, chatId, resourcesProvider);
+        updateTabs(false);
+        checkCurrentTabValid();
+        switchToCurrentSelectedMode(false);
+    }
     private static final int TAB_STORIES_ALBUM_PREFIX = 0x00010000;
     private static final int TAB_STORIES_ALBUM_MASK = 0x0000FFFF;
 
@@ -2737,6 +2765,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
+                    if (mediaPage.selectedType == TAB_WALL) {
+                        canvas.save();
+                        canvas.clipRect(0, getPaddingTop() - dp(4), getWidth(), getHeight());
+                        super.dispatchDraw(canvas);
+                        canvas.restore();
+                        return;
+                    }
                     if ((getAdapter() == archivedStoriesAdapter || getAdapter() == storiesAdapter) && getChildCount() > 0) {
                         View topChild = getChildAt(0);
                         if (topChild != null && getChildAdapterPosition(topChild) == 0) {
@@ -2941,7 +2976,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             });
             mediaPages[a].listView.setOnItemClickListener((view, position, x, y) -> {
-                if (mediaPage.selectedType == TAB_GROUPUSERS) {
+                if (mediaPage.selectedType == TAB_WALL && wallAdapter != null) {
+                    wallAdapter.click(view, position, x, y);
+                } else if (mediaPage.selectedType == TAB_GROUPUSERS) {
                     if (view instanceof UserCell) {
                         TLRPC.ChatParticipant participant;
                         final int i;
@@ -3314,6 +3351,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     }
                     if (isActionModeShowed && mediaPage.selectedType != TAB_SAVED_DIALOGS) {
                         mediaPage.listView.clickItem(view, position);
+                        return true;
+                    }
+                    if (mediaPage.selectedType == TAB_WALL && wallAdapter != null && view instanceof ProfileWallPostView) {
+                        wallAdapter.showMenu((ProfileWallPostView) view, x, y);
                         return true;
                     }
                     if (mediaPage.selectedType == TAB_GROUPUSERS && view instanceof UserCell) {
@@ -4224,6 +4265,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             @Override
             public void onSamePageSelected() {
+                if (getSelectedTab() == TAB_WALL && wallAdapter != null) wallAdapter.refresh();
                 scrollToTop();
             }
 
@@ -4661,7 +4703,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (lastVisiblePosition + 1 >= profileActivity.getMessagesController().getSavedMessagesController().getLoadedCount()) {
                 profileActivity.getMessagesController().getSavedMessagesController().loadDialogs(false);
             }
-        } else if (mediaPage.selectedType != TAB_RECOMMENDED_CHANNELS && mediaPage.selectedType != TAB_SAVED_MESSAGES && mediaPage.selectedType != TAB_BOT_PREVIEWS && mediaPage.selectedType != TAB_GIFTS) {
+        } else if (mediaPage.selectedType != TAB_WALL && mediaPage.selectedType != TAB_RECOMMENDED_CHANNELS && mediaPage.selectedType != TAB_SAVED_MESSAGES && mediaPage.selectedType != TAB_BOT_PREVIEWS && mediaPage.selectedType != TAB_GIFTS) {
             final int threshold;
             if (mediaPage.selectedType == 0) {
                 threshold = 3;
@@ -4821,6 +4863,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             type != TAB_RECOMMENDED_CHANNELS &&
             type != TAB_BOT_PREVIEWS &&
             type != TAB_GIFTS &&
+            type != TAB_WALL &&
             type != TAB_POLL // the poll adapter has no search
         );
     }
@@ -4919,6 +4962,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onDestroy() {
+        if (wallAdapter != null) wallAdapter.dispose();
         observersGroup.removeAllObservers();
 
         if (storiesAdapter != null && storiesAdapter.storiesList != null) {
@@ -6309,6 +6353,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             Integer msgId = (Integer) args[0];
             Integer newMsgId = (Integer) args[1];
             Long did = (Long) args[3];
+            if (wallAdapter != null && did == -wallAdapter.chatId) wallAdapter.refresh();
             if (did == dialog_id || did == mergeDialogId) {
                 final int loadIndex = did == dialog_id ? 0 : 1;
                 for (int a = 0; a < sharedMediaData.length; a++) {
@@ -6594,6 +6639,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onResume() {
+        if (wallAdapter != null) wallAdapter.onResume();
         scrolling = true;
         if (photoVideoAdapter != null) {
             photoVideoAdapter.notifyDataSetChanged();
@@ -6613,6 +6659,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onPause() {
+        if (wallAdapter != null) wallAdapter.onPause();
         if (savedMessagesContainer != null) {
             savedMessagesContainer.onPause();
         }
@@ -6783,7 +6830,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         boolean hasStories = (DialogObject.isUserDialog(dialog_id) || DialogObject.isChatDialog(dialog_id)) && !DialogObject.isEncryptedDialog(dialog_id) && (userInfo != null && userInfo.stories_pinned_available || info != null && info.stories_pinned_available || isStoriesView()) && includeStories();
         boolean hasGifts = giftsContainer != null && (userInfo != null && userInfo.stargifts_count > 0 || info != null && info.stargifts_count > 0);
         final TLRPC.ProfileTab main_tab = info != null ? info.main_tab : userInfo != null ? userInfo.main_tab : null;
-        int changed = 0;
+        int changed = (wallAdapter != null) != scrollSlidingTextTabStrip.hasTab(TAB_WALL) ? 1 : 0;
         if (wasReordering != scrollSlidingTextTabStrip.isReordering()) {
             changed++;
         }
@@ -6990,6 +7037,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     tabs.add(0, tab);
                 }
             }
+            if (wallAdapter != null) {
+                tabs.add(0, new Pair<>(TAB_WALL, getString(R.string.ProfileWall)));
+            }
             if (!tabs.isEmpty()) {
                 firstTab = tabs.get(0).first;
             }
@@ -7038,6 +7088,19 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[a].listView.stopScroll();
         }
         int a = animated ? 1 : 0;
+        if (wallAdapter != null) {
+            ProfileWallComposer composer = wallAdapter.composer;
+            if (mediaPages[a].selectedType == TAB_WALL) {
+                if (composer.getParent() != mediaPages[a]) {
+                    AndroidUtilities.removeFromParent(composer);
+                    mediaPages[a].addView(composer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, ProfileWallComposer.HEIGHT, Gravity.TOP));
+                }
+                setTopMargin(composer, wallComposerTop());
+            } else if (composer.getParent() == mediaPages[a]) {
+                composer.hideKeyboard();
+                mediaPages[a].removeView(composer);
+            }
+        }
         FrameLayout.LayoutParams layoutParams = (LayoutParams) mediaPages[a].getLayoutParams();
         layoutParams.topMargin = dp(mediaPageTopMargin());
         // only the photos page goes past the sides by its -1dp margins, the page keeps them after it otherwise
@@ -7056,7 +7119,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
             viewPool = mediaPages[a].searchViewPool;
             if (animated) {
-                if (mediaPages[a].selectedType == TAB_PHOTOVIDEO || mediaPages[a].selectedType == TAB_VOICE || mediaPages[a].selectedType == TAB_GIF || mediaPages[a].selectedType == TAB_COMMON_GROUPS || mediaPages[a].selectedType == TAB_GROUPUSERS && !delegate.canSearchMembers()) {
+                if (mediaPages[a].selectedType == TAB_WALL || mediaPages[a].selectedType == TAB_PHOTOVIDEO || mediaPages[a].selectedType == TAB_VOICE || mediaPages[a].selectedType == TAB_GIF || mediaPages[a].selectedType == TAB_COMMON_GROUPS || mediaPages[a].selectedType == TAB_GROUPUSERS && !delegate.canSearchMembers()) {
                     searching = false;
                     if (searchTagsList != null) {
                         searchTagsList.show(false);
@@ -7232,6 +7295,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     recycleAdapter(currentAdapter);
                     mediaPages[a].listView.setAdapter(gifAdapter);
                 }
+            } else if (mediaPages[a].selectedType == TAB_WALL) {
+                if (currentAdapter != wallAdapter) {
+                    recycleAdapter(currentAdapter);
+                    mediaPages[a].listView.setAdapter(wallAdapter);
+                }
             } else if (mediaPages[a].selectedType == TAB_POLL) {
                 sections = false;
                 if (currentAdapter != pollAdapter) {
@@ -7390,6 +7458,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             } else if (mediaPages[a].selectedType == TAB_BOT_PREVIEWS) {
 
+            } else if (mediaPages[a].selectedType == TAB_WALL) {
+                if (wallAdapter != null) wallAdapter.loadInitial();
             } else if (mediaPages[a].selectedType == TAB_GIFTS) {
 
             } else {
@@ -12031,12 +12101,13 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         if (sections) {
             page.listView.setSectionsDrawBackground(pagesFullscreen);
         }
-        page.setDrawPageBackground(pagesFullscreen && !sections && page.selectedType != TAB_POLL);
-        if (page.selectedType == TAB_POLL) {
+        boolean useWallpaper = page.selectedType == TAB_POLL || page.selectedType == TAB_WALL;
+        page.setDrawPageBackground(pagesFullscreen && !sections && !useWallpaper);
+        if (useWallpaper) {
             final Drawable wallpaper = PreviewView.getBackgroundDrawable(
                 page.wallpaper != null ? page.wallpaper : page.getBackground(),
                 profileActivity.getCurrentAccount(),
-                dialog_id,
+                page.selectedType == TAB_WALL && wallAdapter != null ? -wallAdapter.chatId : dialog_id,
                 Theme.isCurrentThemeDark()
             );
             if (pagesFullscreen) {
@@ -12121,6 +12192,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         setTopMargin(floatingDateView, tabsTop + dp(48 + 4) + shift);
         setTopMargin(searchTagsList, tabsTop + dp(4) + shift);
         setTopMargin(storiesContainer, tabsTop + dp(48) + shift);
+        if (wallAdapter != null) setTopMargin(wallAdapter.composer, wallComposerTop());
         if (appliedTopPanelShift != shift) {
             appliedTopPanelShift = shift;
             if (onTopPanelShiftChanged != null) {
@@ -12158,12 +12230,17 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return (int) (storiesContainer != null && (isStoryAlbumPageType(type) || type == TAB_STORIES) ? storiesContainer.getVisibilityFactor() * dp(40) : 0);
     }
 
+    private int wallComposerTop() {
+        return pagesTabsTop + topLayoutPadding + dp(48 + 6);
+    }
+
     private int getPagePaddingTop(int type) {
         return (
             pagesTabsTop + pagesOverscanTop +
             dp(48 + 6) +
             topLayoutPadding +
             getStoriesTabsPadding(type) +
+            (type == TAB_WALL ? dp(ProfileWallComposer.HEIGHT + 4) : 0) +
             (type == TAB_ARCHIVED_STORIES ? dp(64) : 0)
         );
     }

@@ -297,4 +297,22 @@
     <string name="SavedRoundsEmpty">Перешлите кружки в Избранное, чтобы они появились здесь.</string>
     <string name="SavedRoundsDelete">Удалить этот кружок из Избранного на всех устройствах?</string>
     <string name="SavedRoundsForbidden">В этом чате нельзя отправлять кружки.</string>
+    <string name="ProfileWall">Стена</string>
+    <string name="ProfileWallEmpty">Записей пока нет</string>
+    <string name="ProfileWallReactionError">Не удалось изменить реакцию.</string>
+    <string name="ProfileWallCaptionLong">Сократите подпись к фото.</string>
+    <string name="WallSetupCreate">Создать стену</string>
+    <string name="WallSetupResume">Завершить настройку стены</string>
+    <string name="WallSetupInfo">Soneta создаст публичную группу Telegram и добавит в описание профиля строку Wall: t.me/… Читать записи смогут все. Выберите, кто сможет писать.</string>
+    <string name="WallSetupRetryInfo">Soneta завершит настройку уже созданной группы и добавит публичную ссылку в описание профиля.</string>
+    <string name="WallSetupEveryone">Все без вступления</string>
+    <string name="WallSetupMembers">Только участники группы</string>
+    <string name="WallSetupAdmins">Только администраторы</string>
+    <string name="WallSetupSaveFirst">Сначала сохраните изменения профиля.</string>
+    <string name="WallSetupTooLong">Ссылка не помещается в описание. Сократите адрес или описание профиля.</string>
+    <string name="WallSetupLimit">Достигнут лимит публичных групп и каналов.</string>
+    <string name="WallSetupChanged">Описание профиля изменилось. Проверьте его перед продолжением.</string>
+    <string name="WallSetupMismatch">Проверьте владельца и публичный адрес группы в Telegram.</string>
+    <string name="WallSetupPartial">Группа уже создана. Настройку можно продолжить здесь.</string>
+    <string name="WallSetupDone">Ссылка на стену добавлена в профиль.</string>
 </resources>

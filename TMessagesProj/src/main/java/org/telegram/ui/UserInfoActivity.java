@@ -49,7 +49,9 @@ import org.telegram.ui.Business.LocationActivity;
 import org.telegram.ui.Business.OpeningHoursActivity;
 import org.telegram.ui.Cells.EditTextCell;
 import org.telegram.ui.Components.AlertsCreator;
+import org.telegram.messenger.ProfileWallLink;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.ProfileWallSetup;
 import org.telegram.ui.Components.IconBackgroundColors;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.Premium.LimitReachedBottomSheet;
@@ -289,6 +291,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private static final int BUTTON_BIRTHDAY = 1;
     private static final int BUTTON_REMOVE_BIRTHDAY = 2;
     private static final int BUTTON_CHANNEL = 3;
+    private static final int BUTTON_WALL = 12;
     private static final int BUTTON_HOURS = 4;
     private static final int BUTTON_LOCATION = 5;
     private static final int BUTTON_AI = 6;
@@ -398,6 +401,11 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), null, getString(R.string.EditProfileChannelAdd)));
         } else {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), channel.title));
+        }
+        if (!ProfileWallLink.hasLink(currentBio)) {
+            items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_WALL, IconBackgroundColors.BLUE.top,
+                    IconBackgroundColors.BLUE.bottom, R.drawable.msg_filled_menu_channels,
+                    getString(ProfileWallSetup.hasPending(this) ? R.string.WallSetupResume : R.string.WallSetupCreate)));
         }
         if (hadHours) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_HOURS, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.filled_premium_hours, getString(R.string.EditProfileHours)));
@@ -516,6 +524,26 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 listView.adapter.update(true);
             }
             checkDone(true);
+        } else if (item.id == BUTTON_WALL) {
+            if (!valueSet || getMessagesController().getUserFull(getUserConfig().getClientUserId()) == null) {
+                BulletinFactory.of(this).createErrorBulletin(getString(R.string.Loading)).show();
+                return;
+            }
+            if (hasChanges()) {
+                BulletinFactory.of(this).createErrorBulletin(getString(R.string.WallSetupSaveFirst)).show();
+                return;
+            }
+            AndroidUtilities.hideKeyboard(bioEdit);
+            new ProfileWallSetup(this, currentBio, about -> {
+                if (about != null) {
+                    boolean editing = !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString());
+                    currentBio = about;
+                    if (!editing) bioEdit.setText(about);
+                    updateBioInfo();
+                    checkDone(false);
+                }
+                if (listView != null) listView.adapter.update(true);
+            }).show();
         } else if (item.id == BUTTON_CHANNEL) {
             presentFragment(new ChooseChannelFragment(
                 channels,

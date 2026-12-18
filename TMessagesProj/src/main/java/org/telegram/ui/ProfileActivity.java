@@ -140,6 +140,7 @@ import org.telegram.messenger.BillingController;
 import org.telegram.messenger.BirthdayController;
 import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.ChatObject;
+import org.telegram.messenger.ProfileWallLink;
 import org.telegram.messenger.ChatThemeController;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
@@ -2368,6 +2369,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onFragmentDestroy() {
+        wallGeneration++;
         super.onFragmentDestroy();
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onDestroy();
@@ -3240,7 +3242,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         top = view.getTop();
                     }
                     boolean layout = false;
-                    if ((actionBar.isSearchFieldVisible() || openSimilar) && sharedMediaRow >= 0) {
+                    if ((actionBar.isSearchFieldVisible() || openSimilar || sharedMediaLayout != null && sharedMediaLayout.isWallInputFocused()) && sharedMediaRow >= 0) {
                         layoutManager.scrollToPositionWithOffset(sharedMediaRow, -paddingTop);
                         layout = true;
                     } else if (invalidateScroll || currentPaddingTop != paddingTop) {
@@ -3823,6 +3825,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
         };
+        sharedMediaLayout.setWall(wallChatId);
         sharedMediaLayout.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.MATCH_PARENT));
 //        sharedMediaLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
         if (userId == 0 || imageUpdater == null || myProfile) {
@@ -4107,6 +4110,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void requestChildOnScreen(View child, View focused) {
 
+            }
+
+            @Override
+            public boolean requestChildRectangleOnScreen(View child, android.graphics.Rect rect, boolean immediate) {
+                // The wall editor is already pinned below the tabs. Scrolling its cursor into
+                // the profile list's padded viewport would expand the profile header on every edit.
+                if (child == sharedMediaLayout && sharedMediaLayout != null && sharedMediaLayout.isWallInputFocused()) {
+                    return false;
+                }
+                return super.requestChildRectangleOnScreen(child, rect, immediate);
             }
 
             @Override
@@ -8397,7 +8410,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         int id = sharedMediaLayout.getClosestTab();
         int[] mediaCount = sharedMediaPreloader.getLastMediaCount();
-        if (id == SharedMediaLayout.TAB_PHOTOVIDEO) {
+        if (id == SharedMediaLayout.TAB_WALL) {
+            setMediaCounterText(LocaleController.getString(R.string.ProfileWall));
+        } else if (id == SharedMediaLayout.TAB_PHOTOVIDEO) {
             if (mediaCount[MediaDataController.MEDIA_VIDEOS_ONLY] <= 0 && mediaCount[MediaDataController.MEDIA_PHOTOS_ONLY] <= 0) {
                 if (mediaCount[MediaDataController.MEDIA_PHOTOVIDEO] <= 0) {
                     setMediaCounterText(LocaleController.getString(R.string.SharedMedia));
@@ -9941,6 +9956,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public boolean onBackPressed(boolean invoked) {
+        if (sharedMediaLayout != null && sharedMediaLayout.closeWallEmoji(invoked)) return false;
         // the old onBackPressed() was no override anymore: the selection and the reordering ignored the back
         if (!super.onBackPressed(invoked)) {
             return false;
@@ -10867,6 +10883,44 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return chatId != 0;
     }
 
+    private String wallUsername;
+    private long wallChatId;
+    private int wallGeneration;
+
+    private void resolveWall() {
+        String username = userInfo == null || userId <= 0 || isSettings() || getDialogId() != userId
+                ? null : ProfileWallLink.parse(userInfo.about);
+        if (TextUtils.equals(username, wallUsername)) return;
+        wallUsername = username;
+        int generation = ++wallGeneration;
+        wallChatId = 0;
+        if (sharedMediaLayout != null) sharedMediaLayout.setWall(0);
+        if (username == null) return;
+
+        getMessagesController().getUserNameResolver().resolve(username, null, true, did -> {
+            if (isFinishing() || generation != wallGeneration || did == null || did >= 0) return;
+            TLRPC.Chat chat = getMessagesController().getChat(-did);
+            if (chat == null || !chat.megagroup || !ChatObject.isPublic(chat) ||
+                    ChatObject.isKickedFromChat(chat) || !chat.restriction_reason.isEmpty()) return;
+            TLRPC.TL_channels_getParticipant request = new TLRPC.TL_channels_getParticipant();
+            request.channel = getMessagesController().getInputChannel(chat.id);
+            request.participant = getMessagesController().getInputPeer(userId);
+            int token = getConnectionsManager().sendRequest(request, (response, error) ->
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (isFinishing() || generation != wallGeneration ||
+                                !(response instanceof TLRPC.TL_channels_channelParticipant)) return;
+                        TLRPC.ChannelParticipant participant = ((TLRPC.TL_channels_channelParticipant) response).participant;
+                        if (!ProfileWallLink.isOwner(participant, userId)) return;
+                        wallChatId = chat.id;
+                        if (sharedMediaLayout != null) {
+                            sharedMediaLayout.setWall(wallChatId);
+                            updateListAnimated(false);
+                        }
+                    }));
+            getConnectionsManager().bindRequestToGuid(token, classGuid);
+        });
+    }
+
     private void updateRowsIds() {
         updateNotifications(false);
 
@@ -10993,7 +11047,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         visibleChatParticipants.clear();
         visibleSortedUsers.clear();
 
-        boolean hasMedia = false;
+        resolveWall();
+        boolean hasMedia = wallChatId != 0;
         if (sharedMediaPreloader != null) {
             int[] lastMediaCount = sharedMediaPreloader.getLastMediaCount();
             for (int a = 0; a < lastMediaCount.length; a++) {
@@ -12789,6 +12844,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onRequestPermissionsResultFragment(int requestCode, String[] permissions, int[] grantResults) {
+        if (sharedMediaLayout != null) sharedMediaLayout.onWallPermissionsResult(requestCode, permissions, grantResults);
         if (imageUpdater != null) {
             imageUpdater.onRequestPermissionsResultFragment(requestCode, permissions, grantResults);
         }
@@ -13194,6 +13250,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
+        if (requestCode == SharedMediaLayout.WALL_PHOTO_REQUEST) {
+            if (sharedMediaLayout != null) {
+                sharedMediaLayout.onWallPhotoResult(resultCode == Activity.RESULT_OK && data != null ? data.getData() : null);
+            }
+            return;
+        }
         if (imageUpdater != null) {
             imageUpdater.onActivityResult(requestCode, resultCode, data);
         }
