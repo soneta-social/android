@@ -293,4 +293,8 @@
     <string name="ReaderSmaller">Уменьшить шрифт</string>
     <string name="ReaderLarger">Увеличить шрифт</string>
     <string name="ReaderReveal">Показать спойлеры</string>
+    <string name="SavedRoundsSave">Сохранить в Избранное</string>
+    <string name="SavedRoundsEmpty">Перешлите кружки в Избранное, чтобы они появились здесь.</string>
+    <string name="SavedRoundsDelete">Удалить этот кружок из Избранного на всех устройствах?</string>
+    <string name="SavedRoundsForbidden">В этом чате нельзя отправлять кружки.</string>
 </resources>

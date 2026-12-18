@@ -20,6 +20,8 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
 
     private boolean formatMode;
     private Drawable formatDrawable;
+    private Drawable savedRoundsDrawable;
+    private final AnimatedFloat savedRoundsProgress = new AnimatedFloat(this, 200, CubicBezierInterpolator.EASE_OUT_QUINT);
     private final AnimatedFloat formatProgress = new AnimatedFloat(this, 0, 320, CubicBezierInterpolator.EASE_OUT_QUINT);
 
     private final Map<TransitState, RLottieDrawable> stateMap = new HashMap<TransitState, RLottieDrawable>() {
@@ -53,6 +55,15 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
         }
         State fromState = currentState;
         currentState = state;
+        if (state == State.SAVED_ROUNDS || fromState == State.SAVED_ROUNDS) {
+            savedRoundsProgress.set(state == State.SAVED_ROUNDS, !animate || fromState == null);
+            invalidate();
+        }
+        // Keep the outgoing Lottie frame behind the vector during the crossfade.
+        if (state == State.SAVED_ROUNDS) {
+            animatingState = null;
+            return;
+        }
         if (!animate || fromState == null || getState(fromState, currentState) == null) {
             RLottieDrawable drawable = stateMap.get(getAnyState(currentState));
             drawable.stop();
@@ -121,7 +132,7 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
             }
             final float s = 0.4f + 0.6f * (1f - p);
             canvas.scale(s, s, cx, cy);
-            super.onDraw(canvas);
+            drawInputIcon(canvas, cx, cy);
             canvas.restore();
         }
         if (p > 0) {
@@ -138,6 +149,34 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
             formatDrawable.draw(canvas);
             canvas.restore();
         }
+    }
+
+    private void drawInputIcon(Canvas canvas, float cx, float cy) {
+        float progress = savedRoundsProgress.set(currentState == State.SAVED_ROUNDS);
+        if (progress == 0) {
+            super.onDraw(canvas);
+            return;
+        }
+        if (progress < 1) {
+            canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * (1 - progress)));
+            float scale = 1 - 0.25f * progress;
+            canvas.scale(scale, scale, cx, cy);
+            super.onDraw(canvas);
+            canvas.restore();
+        }
+        if (savedRoundsDrawable == null) {
+            savedRoundsDrawable = getContext().getDrawable(R.drawable.input_saved_rounds).mutate();
+        }
+        int radius = savedRoundsDrawable.getIntrinsicWidth() / 2;
+        savedRoundsDrawable.setBounds(-radius, -radius, radius, radius);
+        savedRoundsDrawable.setColorFilter(getColorFilter());
+        savedRoundsDrawable.setAlpha(Math.round(255 * progress));
+        canvas.save();
+        canvas.translate(cx, cy);
+        float scale = 0.75f + 0.25f * progress;
+        canvas.scale(scale, scale);
+        savedRoundsDrawable.draw(canvas);
+        canvas.restore();
     }
 
     public State getCurrentState() {
@@ -190,6 +229,7 @@ public class ChatActivityEnterViewAnimatedIconView extends RLottieImageView {
         VOICE,
         VIDEO,
         STICKER,
+        SAVED_ROUNDS,
         KEYBOARD,
         SMILE,
         GIF
