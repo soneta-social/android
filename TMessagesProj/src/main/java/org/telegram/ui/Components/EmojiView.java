@@ -135,6 +135,7 @@ import org.telegram.ui.Cells.StickerEmojiCell;
 import org.telegram.ui.Cells.StickerSetGroupInfoCell;
 import org.telegram.ui.Cells.StickerSetNameCell;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Components.ListView.RecyclerListViewWithOverlayDraw;
 import org.telegram.ui.Components.Premium.PremiumButtonView;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
@@ -1583,6 +1584,8 @@ public class EmojiView extends FrameLayout implements
         this.shouldDrawBackground = shouldDrawBackground;
         this.fragment = fragment;
         this.allowAnimatedEmoji = needAnimatedEmoji;
+        // The sticker creation flow requires ChatActivity's photo editor.
+        if (fragment instanceof ProfileActivity) disableStickerEditor = true;
         this.resourcesProvider = resourcesProvider;
         this.glassDesign = glassDesign;
 
@@ -2583,8 +2586,8 @@ public class EmojiView extends FrameLayout implements
         }
 
         currentTabs.clear();
-        if (needStickers && needGif && fragment instanceof ChatActivity
-                && !DialogObject.isEncryptedDialog(((ChatActivity) fragment).getDialogId())) {
+        if (needStickers && needGif && (fragment instanceof ProfileActivity ||
+                fragment instanceof ChatActivity && !DialogObject.isEncryptedDialog(((ChatActivity) fragment).getDialogId()))) {
             Tab videos = new Tab();
             videos.type = TAB_VIDEOS;
             videos.view = videosContainer = new FrameLayout(context);
@@ -2758,7 +2761,7 @@ public class EmojiView extends FrameLayout implements
                     showStickerSettingsButton(position == 2 && (shouldDrawBackground || shouldDrawStickerSettings), true);
                     if (position == TAB_VIDEOS) {
                         if (savedRounds == null) {
-                            savedRounds = new SavedRoundVideos((ChatActivity) fragment, resourcesProvider,
+                            savedRounds = new SavedRoundVideos(fragment, resourcesProvider,
                                     (view, message) -> delegate.onGifSelected(view, message.getDocument(), null, message, true, 0, 0));
                             videosContainer.addView(savedRounds, LayoutHelper.createFrame(-1, -1));
                         }
@@ -5919,7 +5922,7 @@ public class EmojiView extends FrameLayout implements
         }
         MediaDataController.getInstance(currentAccount).addRecentSticker(MediaDataController.TYPE_IMAGE, null, document, (int) (System.currentTimeMillis() / 1000), false);
         boolean wasEmpty = recentStickers.isEmpty();
-        recentStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, true);
+        recentStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, !disableStickerEditor);
         if (stickersGridAdapter != null) {
             stickersGridAdapter.notifyDataSetChanged();
         }
@@ -6383,7 +6386,7 @@ public class EmojiView extends FrameLayout implements
         } else {
             int previousCount = recentStickers.size();
             int previousCount2 = favouriteStickers.size();
-            recentStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, true);
+            recentStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_IMAGE, !disableStickerEditor);
             favouriteStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_FAVE);
             if (UserConfig.getInstance(currentAccount).isPremium()) {
                 premiumStickers = MediaDataController.getInstance(currentAccount).getRecentStickers(MediaDataController.TYPE_PREMIUM_STICKERS);

@@ -76,4 +76,23 @@ public class ProfileWallLinkTest {
         assertFalse(ProfileWallLink.validAddress("t.me/example"));
         assertFalse(ProfileWallLink.validAddress("abcdefghijklmnopqrstuvwxyz1234567"));
     }
+
+    @Test
+    public void removeTakesOnlyTheWallLinkOut() {
+        org.junit.Assert.assertNull(ProfileWallLink.remove("Just a bio"));
+        org.junit.Assert.assertNull(ProfileWallLink.remove(null));
+        org.junit.Assert.assertEquals("", ProfileWallLink.remove("Wall: t.me/my_wall"));
+        org.junit.Assert.assertEquals("Hello", ProfileWallLink.remove("Hello\nWall: t.me/my_wall"));
+        org.junit.Assert.assertEquals("Hello\nBye", ProfileWallLink.remove("Hello\nWall: t.me/my_wall\nBye"));
+        org.junit.Assert.assertEquals("Everyone can see your bio.",
+                ProfileWallLink.remove("Everyone can see your bio. Wall: t.me/parzl_wall"));
+    }
+
+    @Test
+    public void appendThenRemoveRestoresTheBio() {
+        String bio = "Designer from Lisbon";
+        String withWall = ProfileWallLink.append(bio, "my_wall", 140);
+        org.junit.Assert.assertEquals("my_wall", ProfileWallLink.parse(withWall));
+        org.junit.Assert.assertEquals(bio, ProfileWallLink.remove(withWall));
+    }
 }

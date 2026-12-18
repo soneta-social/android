@@ -205,7 +205,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     public static final int TAB_GIFTS = 14;
     public static final int TAB_POLL = 15;
     public static final int TAB_WALL = 16;
-    public static final int WALL_PHOTO_REQUEST = 7341;
+    public static final int WALL_ATTACHMENT_REQUEST = 7341;
     private ProfileWallAdapter wallAdapter;
 
     public boolean closeWallEmoji(boolean invoked) {
@@ -220,8 +220,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         return wallAdapter != null && wallAdapter.composer.hasFocus();
     }
 
-    public void onWallPhotoResult(android.net.Uri uri) {
-        if (wallAdapter != null) wallAdapter.photoResult(uri);
+    public boolean isWallEditing() {
+        return wallAdapter != null && wallAdapter.composer.isEditing();
+    }
+
+    public void onWallAttachmentResult(android.net.Uri uri) {
+        if (wallAdapter != null) wallAdapter.attachmentResult(uri);
     }
 
     public void setWall(long chatId) {
@@ -231,6 +235,17 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         updateTabs(false);
         checkCurrentTabValid();
         switchToCurrentSelectedMode(false);
+        updateWallLive();
+    }
+
+    private boolean resumed;
+
+    /** The wall follows its group only while its page is on screen in a resumed profile. */
+    private void updateWallLive() {
+        if (wallAdapter == null) return;
+        boolean shown = mediaPages[0] != null && mediaPages[0].selectedType == TAB_WALL ||
+                mediaPages[1] != null && mediaPages[1].getVisibility() == View.VISIBLE && mediaPages[1].selectedType == TAB_WALL;
+        wallAdapter.setLive(resumed && shown);
     }
     private static final int TAB_STORIES_ALBUM_PREFIX = 0x00010000;
     private static final int TAB_STORIES_ALBUM_MASK = 0x0000FFFF;
@@ -559,8 +574,23 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
         }
 
+        private GradientDrawable wallHeaderFade;
+        private int wallHeaderColor;
+
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+            if (child instanceof ProfileWallComposer) {
+                // The plain background above the composer (drawPageBackground) fades into the wallpaper.
+                int color = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+                if (wallHeaderFade == null || wallHeaderColor != color) {
+                    wallHeaderColor = color;
+                    wallHeaderFade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                            new int[] {color, color & 0x00ffffff});
+                }
+                int bottom = child.getBottom();
+                wallHeaderFade.setBounds(0, bottom, getWidth(), bottom + dp(12));
+                wallHeaderFade.draw(canvas);
+            }
             if (child == animationSupportingListView) {
                 return true;
             }
@@ -599,8 +629,22 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             // so that no gap opens between the pages during a swipe
             final int side = dp(2);
             if (wallpaper != null) {
+                // The wall keeps its wallpaper below the pinned composer: the header and the tabs above it
+                // stay on the plain background of the other pages, also while the header collapses.
+                int wallpaperTop = top;
+                if (selectedType == TAB_WALL) {
+                    for (int i = 0; i < getChildCount(); i++) {
+                        View child = getChildAt(i);
+                        if (child instanceof ProfileWallComposer && child.getVisibility() == View.VISIBLE) {
+                            wallpaperTop = Math.max(top, child.getBottom());
+                            backgroundPaint.setColor(Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider));
+                            canvas.drawRect(-side, top, getWidth() + side, wallpaperTop, backgroundPaint);
+                            break;
+                        }
+                    }
+                }
                 canvas.save();
-                canvas.clipRect(-side, top, getWidth() + side, bottom);
+                canvas.clipRect(-side, wallpaperTop, getWidth() + side, bottom);
                 wallpaper.setBounds(-side, top, getWidth() + side, bottom);
                 wallpaper.draw(canvas);
                 canvas.restore();
@@ -4255,6 +4299,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
                 mediaPages[1].selectedType = id;
                 mediaPages[1].setVisibility(View.VISIBLE);
+                updateWallLive();
                 hideFloatingDateView(true);
                 switchToCurrentSelectedMode(true);
                 animatingForward = forward;
@@ -4298,6 +4343,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     mediaPages[0] = mediaPages[1];
                     mediaPages[1] = tempPage;
                     mediaPages[1].setVisibility(View.GONE);
+                    updateWallLive();
                     if (searchItem != null && searchItemState == 2) {
                         setSearchItemVisibility(isStoriesView() ? View.GONE : View.INVISIBLE);
                     }
@@ -4485,6 +4531,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
         mediaPages[1].selectedType = id;
         mediaPages[1].setVisibility(View.VISIBLE);
+        updateWallLive();
         hideFloatingDateView(true);
         switchToCurrentSelectedMode(true);
         animatingForward = forward;
@@ -4524,6 +4571,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             mediaPages[0] = mediaPages[1];
             mediaPages[1] = tempPage;
             mediaPages[1].setVisibility(View.GONE);
+            updateWallLive();
             if (searchItem != null && searchItemState == 2) {
                 setSearchItemVisibility(isStoriesView() ? View.GONE : View.INVISIBLE);
             }
@@ -5574,6 +5622,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         scrollSlidingTextTabStrip.setEnabled(false);
         mediaPages[1].selectedType = id;
         mediaPages[1].setVisibility(View.VISIBLE);
+        updateWallLive();
         animatingForward = forward;
         switchToCurrentSelectedMode(true);
         if (forward) {
@@ -5852,6 +5901,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                     tabsAnimation = null;
                     if (backAnimation) {
                         mediaPages[1].setVisibility(View.GONE);
+                        updateWallLive();
                         if (searchItem != null && !canShowSearchItem()) {
                             setSearchItemVisibility(isStoriesView() ? View.GONE : INVISIBLE);
                             searchAlpha = 0;
@@ -5866,6 +5916,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         mediaPages[0] = mediaPages[1];
                         mediaPages[1] = tempPage;
                         mediaPages[1].setVisibility(View.GONE);
+                        updateWallLive();
                         if (searchItem != null && searchItemState == 2) {
                             setSearchItemVisibility(isStoriesView() ? View.GONE : View.INVISIBLE);
                         }
@@ -6353,7 +6404,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             Integer msgId = (Integer) args[0];
             Integer newMsgId = (Integer) args[1];
             Long did = (Long) args[3];
-            if (wallAdapter != null && did == -wallAdapter.chatId) wallAdapter.refresh();
             if (did == dialog_id || did == mergeDialogId) {
                 final int loadIndex = did == dialog_id ? 0 : 1;
                 for (int a = 0; a < sharedMediaData.length; a++) {
@@ -6639,7 +6689,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onResume() {
+        resumed = true;
         if (wallAdapter != null) wallAdapter.onResume();
+        updateWallLive();
         scrolling = true;
         if (photoVideoAdapter != null) {
             photoVideoAdapter.notifyDataSetChanged();
@@ -6659,7 +6711,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     }
 
     public void onPause() {
+        resumed = false;
         if (wallAdapter != null) wallAdapter.onPause();
+        updateWallLive();
         if (savedMessagesContainer != null) {
             savedMessagesContainer.onPause();
         }
@@ -7460,6 +7514,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             } else if (mediaPages[a].selectedType == TAB_WALL) {
                 if (wallAdapter != null) wallAdapter.loadInitial();
+                updateWallLive();
             } else if (mediaPages[a].selectedType == TAB_GIFTS) {
 
             } else {

@@ -32,6 +32,27 @@ public final class ProfileWallLink {
         return result.length() <= limit ? result : null;
     }
 
+    /**
+     * The bio without its wall links. Only "Wall: t.me/…" goes: the sentence before it on the same line stays,
+     * and a line left empty is removed. Null when the bio has no link.
+     */
+    public static String remove(String about) {
+        if (!hasLink(about)) return null;
+        String result = about;
+        Matcher matcher;
+        while ((matcher = LINK.matcher(result)).find()) {
+            int start = matcher.start() + matcher.group().toLowerCase(Locale.ROOT).indexOf("wall:");
+            String before = result.substring(0, start).replaceAll("[ \\t]+$", "");
+            String after = result.substring(matcher.end());
+            if (before.isEmpty() || before.endsWith("\n")) {
+                if (after.startsWith("\n")) after = after.substring(1);
+                else if (before.endsWith("\n")) before = before.substring(0, before.length() - 1);
+            }
+            result = before + after;
+        }
+        return result.trim();
+    }
+
     public static String parse(String about) {
         if (about == null) return null;
         Matcher matcher = LINK.matcher(about);

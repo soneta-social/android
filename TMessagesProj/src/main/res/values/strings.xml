@@ -12188,4 +12188,12 @@
     <string name="WallSetupMismatch">Check the group owner and public address in Telegram.</string>
     <string name="WallSetupPartial">The group exists. You can resume setup here.</string>
     <string name="WallSetupDone">Wall link added to your profile.</string>
+    <string name="WallSetupAdd">Add wall</string>
+    <string name="WallSetupChoose">Your public groups</string>
+    <string name="WallSetupChooseInfo">Soneta adds Wall: t.me/… to your bio. The group keeps its settings, so its permissions decide who can post.</string>
+    <string name="WallSetupNoGroups">You do not own a public group yet. Create one for your wall.</string>
+    <string name="WallSetupCreateNew">Create a new group</string>
+    <string name="WallSetupDisable">Disable wall</string>
+    <string name="WallSetupDisableInfo">Soneta will remove the Wall link from your bio. The group and its posts stay in Telegram, and you can add it again later.</string>
+    <string name="WallSetupDisabled">Wall removed from your profile.</string>
 </resources>

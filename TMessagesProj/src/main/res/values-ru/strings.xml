@@ -315,4 +315,12 @@
     <string name="WallSetupMismatch">Проверьте владельца и публичный адрес группы в Telegram.</string>
     <string name="WallSetupPartial">Группа уже создана. Настройку можно продолжить здесь.</string>
     <string name="WallSetupDone">Ссылка на стену добавлена в профиль.</string>
+    <string name="WallSetupAdd">Добавить стену</string>
+    <string name="WallSetupChoose">Ваши публичные группы</string>
+    <string name="WallSetupChooseInfo">Soneta добавит Wall: t.me/… в описание профиля. Настройки группы не изменятся: кто может писать, решают её права.</string>
+    <string name="WallSetupNoGroups">У вас пока нет своей публичной группы. Создайте её для стены.</string>
+    <string name="WallSetupCreateNew">Создать новую группу</string>
+    <string name="WallSetupDisable">Отключить стену</string>
+    <string name="WallSetupDisableInfo">Soneta уберёт ссылку Wall из описания профиля. Группа и её записи останутся в Telegram, и позже её можно будет добавить снова.</string>
+    <string name="WallSetupDisabled">Стена убрана из профиля.</string>
 </resources>

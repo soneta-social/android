@@ -13337,39 +13337,7 @@ public class ChatActivity extends BaseFragment implements
                                     }
                                     MediaController.PhotoEntry photoEntry = (MediaController.PhotoEntry) selectedPhotos.get(selectedPhotosOrder.get(i * 10 + a));
 
-                                    SendMessagesHelper.SendingMediaInfo info = new SendMessagesHelper.SendingMediaInfo();
-                                    info.imagePath = photoEntry.imagePath;
-                                    info.isLivePhoto = photoEntry.isLivePhoto();
-                                    boolean isVideo = photoEntry.isVideo;
-                                    if (isStickerMode && info.isLivePhoto) {
-                                        info.isLivePhoto = false;
-                                        isVideo = false;
-                                    }
-                                    if (!isVideo && photoEntry.imagePath != null) {
-                                        info.path = photoEntry.imagePath;
-                                        if (!isStickerMode && photoEntry.isHighQuality()) {
-                                            info.originalPhotoEntry = photoEntry.clone();
-                                        }
-                                    } else if (photoEntry.path != null) {
-                                        info.path = photoEntry.path;
-                                    }
-                                    info.thumbPath = photoEntry.thumbPath;
-                                    info.coverPath = photoEntry.coverPath;
-                                    info.coverPhoto = photoEntry.coverPhoto;
-                                    info.isVideo = isVideo;
-                                    info.discardLivePhoto = photoEntry.isUnalivePhoto();
-                                    info.livePhotoVideoOffset = photoEntry.livePhotoVideoOffset;
-                                    info.livePhotoTimestampUs = photoEntry.livePhotoTimestampUs;
-                                    info.caption = photoEntry.caption != null ? photoEntry.caption.toString() : null;
-                                    info.entities = photoEntry.entities;
-                                    info.masks = photoEntry.stickers;
-                                    info.ttl = photoEntry.ttl;
-                                    info.videoEditedInfo = photoEntry.editedInfo;
-                                    info.canDeleteAfter = photoEntry.canDeleteAfter;
-                                    info.updateStickersOrder = SendMessagesHelper.checkUpdateStickersOrder(photoEntry.caption);
-                                    info.hasMediaSpoilers = photoEntry.hasSpoiler;
-                                    info.stars = photoEntry.starsAmount;
-                                    info.highQuality = !isStickerMode && photoEntry.isHighQuality();
+                                    SendMessagesHelper.SendingMediaInfo info = SendMessagesHelper.SendingMediaInfo.fromPhotoEntry(photoEntry, isStickerMode);
                                     photos.add(info);
                                     photoEntry.reset();
                                 }

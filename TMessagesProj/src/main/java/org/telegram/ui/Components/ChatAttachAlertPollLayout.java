@@ -812,9 +812,9 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
             task.id = 1 + todo.todo.list.size();
             todo.todo.list.add(task);
         }
-        ChatActivity chatActivity = (ChatActivity) parentAlert.baseFragment;
+        ChatActivity chatActivity = parentAlert.baseFragment instanceof ChatActivity ? (ChatActivity) parentAlert.baseFragment : null;
         AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), 1 + parentAlert.getAdditionalMessagesCount(), payStars -> {
-            if (chatActivity.isInScheduleMode()) {
+            if (chatActivity != null && chatActivity.isInScheduleMode()) {
                 AlertsCreator.createScheduleDatePickerDialog(chatActivity.getParentActivity(), chatActivity.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
                     delegate.sendPoll(todo, null, null, null, notify, scheduleDate, payStars);
                     parentAlert.dismiss(true);
@@ -942,9 +942,9 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
                 poll.results.flags |= 16;
             }
         }
-        ChatActivity chatActivity = (ChatActivity) parentAlert.baseFragment;
+        ChatActivity chatActivity = parentAlert.baseFragment instanceof ChatActivity ? (ChatActivity) parentAlert.baseFragment : null;
         AlertsCreator.ensurePaidMessageConfirmation(parentAlert.currentAccount, parentAlert.getDialogId(), 1 + parentAlert.getAdditionalMessagesCount(), payStars -> {
-            if (chatActivity.isInScheduleMode()) {
+            if (chatActivity != null && chatActivity.isInScheduleMode()) {
                 AlertsCreator.createScheduleDatePickerDialog(chatActivity.getParentActivity(), chatActivity.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
                     delegate.sendPoll(poll, descriptionString, attachedMedia, correctAnswers, notify, scheduleDate, payStars);
                     parentAlert.dismiss(true);
@@ -1262,7 +1262,7 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
                 allowAddingRow = rowCount++;
             }
         } else {
-            TLRPC.Chat chat = ((ChatActivity) parentAlert.baseFragment).getCurrentChat();
+            TLRPC.Chat chat = parentAlert.getChat();
             final boolean isChannel = ChatObject.isChannel(chat) && !chat.megagroup;
             if (!isChannel) {
                 poll2vAnonymousRow = rowCount++;
@@ -2286,7 +2286,7 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
                                     if (menu.findItem(android.R.id.copy) == null) {
                                         return;
                                     }
-                                    ChatActivity.fillActionModeMenu(menu, ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat(), false, true);
+                                    ChatActivity.fillActionModeMenu(menu, parentAlert.baseFragment instanceof ChatActivity ? ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat() : null, false, true);
                                 }
                             } else {
                                 super.onActionModeStart(editText, actionMode);
@@ -2399,7 +2399,7 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
                                 if (menu.findItem(android.R.id.copy) == null) {
                                     return;
                                 }
-                                ChatActivity.fillActionModeMenu(menu, ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat(), false, true);
+                                ChatActivity.fillActionModeMenu(menu, parentAlert.baseFragment instanceof ChatActivity ? ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat() : null, false, true);
                             }
                         }
 
@@ -2493,7 +2493,7 @@ public class ChatAttachAlertPollLayout extends ChatAttachAlert.AttachAlertLayout
                                     if (menu.findItem(android.R.id.copy) == null) {
                                         return;
                                     }
-                                    ChatActivity.fillActionModeMenu(menu, ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat(), false, true);
+                                    ChatActivity.fillActionModeMenu(menu, parentAlert.baseFragment instanceof ChatActivity ? ((ChatActivity) parentAlert.baseFragment).getCurrentEncryptedChat() : null, false, true);
                                 }
                             } else {
                                 super.onActionModeStart(editText, actionMode);

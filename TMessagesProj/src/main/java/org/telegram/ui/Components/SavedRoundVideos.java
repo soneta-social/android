@@ -25,6 +25,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.PhotoViewer;
 
@@ -36,7 +37,7 @@ final class SavedRoundVideos extends FrameLayout implements NotificationCenter.N
         void send(View view, MessageObject message);
     }
 
-    private final ChatActivity chat;
+    private final BaseFragment chat;
     private final Theme.ResourcesProvider colors;
     private final int account;
     private final long self;
@@ -47,7 +48,7 @@ final class SavedRoundVideos extends FrameLayout implements NotificationCenter.N
     private int request, generation, offset;
     private boolean end, failed;
 
-    SavedRoundVideos(ChatActivity chat, Theme.ResourcesProvider colors, Sender sender) {
+    SavedRoundVideos(BaseFragment chat, Theme.ResourcesProvider colors, Sender sender) {
         super(chat.getParentActivity());
         this.chat = chat;
         this.colors = colors;

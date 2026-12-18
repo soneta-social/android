@@ -3242,7 +3242,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         top = view.getTop();
                     }
                     boolean layout = false;
-                    if ((actionBar.isSearchFieldVisible() || openSimilar || sharedMediaLayout != null && sharedMediaLayout.isWallInputFocused()) && sharedMediaRow >= 0) {
+                    if ((actionBar.isSearchFieldVisible() || openSimilar || sharedMediaLayout != null && sharedMediaLayout.isWallEditing()) && sharedMediaRow >= 0) {
                         layoutManager.scrollToPositionWithOffset(sharedMediaRow, -paddingTop);
                         layout = true;
                     } else if (invalidateScroll || currentPaddingTop != paddingTop) {
@@ -13250,9 +13250,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
-        if (requestCode == SharedMediaLayout.WALL_PHOTO_REQUEST) {
+        if (requestCode == SharedMediaLayout.WALL_ATTACHMENT_REQUEST) {
             if (sharedMediaLayout != null) {
-                sharedMediaLayout.onWallPhotoResult(resultCode == Activity.RESULT_OK && data != null ? data.getData() : null);
+                sharedMediaLayout.onWallAttachmentResult(resultCode == Activity.RESULT_OK && data != null ? data.getData() : null);
             }
             return;
         }

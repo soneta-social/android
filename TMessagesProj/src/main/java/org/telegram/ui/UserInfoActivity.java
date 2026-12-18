@@ -402,10 +402,15 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
         } else {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_CHANNEL, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.msg_filled_menu_channels, getString(R.string.EditProfileChannelTitle), channel.title));
         }
-        if (!ProfileWallLink.hasLink(currentBio)) {
+        if (ProfileWallLink.hasLink(currentBio)) {
+            String wall = ProfileWallLink.parse(currentBio);
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_WALL, IconBackgroundColors.BLUE.top,
                     IconBackgroundColors.BLUE.bottom, R.drawable.msg_filled_menu_channels,
-                    getString(ProfileWallSetup.hasPending(this) ? R.string.WallSetupResume : R.string.WallSetupCreate)));
+                    getString(R.string.ProfileWall), wall == null ? null : "t.me/" + wall));
+        } else {
+            items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_WALL, IconBackgroundColors.BLUE.top,
+                    IconBackgroundColors.BLUE.bottom, R.drawable.msg_filled_menu_channels,
+                    getString(ProfileWallSetup.hasPending(this) ? R.string.WallSetupResume : R.string.WallSetupAdd)));
         }
         if (hadHours) {
             items.add(SettingsActivity.SettingCell.Factory.of(BUTTON_HOURS, IconBackgroundColors.ORANGE_DEEP.top, IconBackgroundColors.ORANGE_DEEP.bottom, R.drawable.filled_premium_hours, getString(R.string.EditProfileHours)));
@@ -534,16 +539,25 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
                 return;
             }
             AndroidUtilities.hideKeyboard(bioEdit);
-            new ProfileWallSetup(this, currentBio, about -> {
-                if (about != null) {
-                    boolean editing = !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString());
-                    currentBio = about;
-                    if (!editing) bioEdit.setText(about);
-                    updateBioInfo();
-                    checkDone(false);
-                }
-                if (listView != null) listView.adapter.update(true);
-            }).show();
+            if (ProfileWallLink.hasLink(currentBio)) {
+                AlertDialog dialog = new AlertDialog.Builder(getContext(), getResourceProvider())
+                        .setTitle(getString(R.string.WallSetupDisable))
+                        .setMessage(getString(R.string.WallSetupDisableInfo))
+                        .setNegativeButton(getString(R.string.Cancel), null)
+                        .setPositiveButton(getString(R.string.Disable), (d, which) -> wallSetup().disable())
+                        .create();
+                showDialog(dialog);
+                TextView button = (TextView) dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+                if (button != null) button.setTextColor(getThemedColor(Theme.key_text_RedBold));
+            } else if (ProfileWallSetup.hasPending(this)) {
+                wallSetup().show();
+            } else {
+                wallGroups.invalidate();
+                // The setup shows its dialogs here, once the list has closed.
+                presentFragment(new ChooseWallFragment(wallGroups,
+                        chat -> afterWallChoice = () -> wallSetup().attach(chat),
+                        () -> afterWallChoice = () -> wallSetup().show()));
+            }
         } else if (item.id == BUTTON_CHANNEL) {
             presentFragment(new ChooseChannelFragment(
                 channels,
@@ -637,6 +651,34 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
     private boolean hadHours, hadLocation;
 
     private AdminedChannelsFetcher channels = new AdminedChannelsFetcher(currentAccount, true);
+    private final AdminedChannelsFetcher wallGroups = new AdminedChannelsFetcher(currentAccount, false);
+    private Runnable afterWallChoice;
+
+    private ProfileWallSetup wallSetup() {
+        return new ProfileWallSetup(this, currentBio, about -> {
+            if (about != null) {
+                boolean editing = !TextUtils.equals(currentBio == null ? "" : currentBio, bioEdit.getText().toString());
+                currentBio = about;
+                if (!editing) bioEdit.setText(about);
+                updateBioInfo();
+                checkDone(false);
+            }
+            if (listView != null) listView.adapter.update(true);
+        });
+    }
+
+    @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (isOpen && afterWallChoice != null) {
+            Runnable next = afterWallChoice;
+            afterWallChoice = null;
+            // The layout still counts the closing list as a transition here, and refuses dialogs.
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!isFinishing() && getParentActivity() != null) next.run();
+            });
+        }
+    }
 
     private boolean valueSet;
     private void setValue() {

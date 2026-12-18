@@ -746,6 +746,24 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         FragmentFloatingButton.setAnimatedVisibility(moveCaptionButton, factor);
     }
 
+    /** A group composer hosted outside ChatActivity. */
+    public interface GroupAttachDelegate extends ChatAttachViewDelegate,
+            ChatAttachAlertContactsLayout.PhonebookShareAlertDelegate,
+            ChatAttachAlertPollLayout.PollCreateActivityDelegate,
+            ChatAttachAlertLocationLayout.LocationActivityDelegate,
+            ChatAttachAlertDocumentLayout.DocumentSelectActivityDelegate {
+    }
+
+    boolean isChatComposer() {
+        return baseFragment instanceof ChatActivity || delegate instanceof GroupAttachDelegate;
+    }
+
+    public void setGroupDelegate(GroupAttachDelegate host) {
+        setDelegate(host);
+        setDocumentsDelegate(host);
+        setLocationActivityDelegate(host);
+    }
+
     public interface ChatAttachViewDelegate {
         default boolean selectItemOnClicking() {
             return false;
@@ -2354,6 +2372,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     dismiss();
                     return;
                 }
+                if (!(baseFragment instanceof ChatActivity)) return;
                 final HashMap<Object, Object> photos = new HashMap<>();
                 final ArrayList<Object> order = new ArrayList<>();
                 PhotoPickerSearchActivity fragment = new PhotoPickerSearchActivity(photos, order, 0, true, (ChatActivity) baseFragment);
@@ -2810,7 +2829,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                     } else {
                         if (todoLayout == null) {
                             layouts[12] = todoLayout = new ChatAttachAlertPollLayout(this, getContext(), true, resourcesProvider, null);
-                            todoLayout.setDelegate((poll, caption, media, params, notify, scheduleDate, payStars) ->
+                            todoLayout.setDelegate(delegate instanceof GroupAttachDelegate ? (GroupAttachDelegate) delegate : (poll, caption, media, params, notify, scheduleDate, payStars) ->
                                 ((ChatActivity) baseFragment).sendTodo((TLRPC.TL_messageMediaToDo) poll, notify, scheduleDate, payStars)
                             );
                         }
@@ -4530,7 +4549,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
     private void showPollLayout(boolean animated, Boolean quiz) {
         if (pollLayout == null) {
             layouts[1] = pollLayout = new ChatAttachAlertPollLayout(this, getContext(), false, resourcesProvider, quiz);
-            pollLayout.setDelegate((poll, caption, media, params, notify, scheduleDate, payStars) ->
+            pollLayout.setDelegate(delegate instanceof GroupAttachDelegate ? (GroupAttachDelegate) delegate : (poll, caption, media, params, notify, scheduleDate, payStars) ->
                 ((ChatActivity) baseFragment).sendPoll((TLRPC.TL_messageMediaPoll) poll, caption, media, params, notify, scheduleDate, payStars)
             );
         }
@@ -5916,7 +5935,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
         if (contactsLayout == null) {
             layouts[2] = contactsLayout = new ChatAttachAlertContactsLayout(this, getContext(), resourcesProvider);
             contactsLayout.setupBlurredSearchField(iBlur3FactoryLiquidGlass);
-            contactsLayout.setDelegate(new ChatAttachAlertContactsLayout.PhonebookShareAlertDelegate() {
+            contactsLayout.setDelegate(delegate instanceof GroupAttachDelegate ? (GroupAttachDelegate) delegate : new ChatAttachAlertContactsLayout.PhonebookShareAlertDelegate() {
                 @Override
                 public void didSelectContact(TLRPC.User user, boolean notify, int scheduleDate, long effectId, boolean invertMedia, long payStars) {
                     ((ChatActivity) baseFragment).sendContact(user, notify, scheduleDate, effectId, invertMedia, payStars);
@@ -8587,7 +8606,7 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 if (pollAllowedLayouts == 0 || BitwiseUtils.hasFlag(pollAllowedLayouts, 1 << LAYOUT_TYPE_LINK)) {
                     linksButton = buttonsCount++;
                 }
-            } else if (!(baseFragment instanceof ChatActivity)) {
+            } else if (!isChatComposer()) {
                 galleryButton = buttonsCount++;
                 documentButton = buttonsCount++;
                 if (allowEnterCaption) {
@@ -8611,11 +8630,11 @@ public class ChatAttachAlert extends AttachSheetDialog implements NotificationCe
                 }
             } else {
                 TLRPC.User user = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentUser() : null;
-                TLRPC.Chat chat = baseFragment instanceof ChatActivity ? ((ChatActivity) baseFragment).getCurrentChat() : null;
+                TLRPC.Chat chat = getChat();
                 final boolean paidUser = user != null && ((ChatActivity) baseFragment).getMessagesController().getSendPaidMessagesStars(user.id) > 0;
                 galleryButton = buttonsCount++;
                 documentButton = buttonsCount++;
-                if (MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
+                if (baseFragment instanceof ChatActivity && MessagesController.getInstance(currentAccount).config.walletAvailable.get() && ((ChatActivity) baseFragment).getChatMode() == ChatActivity.MODE_DEFAULT && isMoneyTabRecipient(user)) {
                     moneyButton = buttonsCount++;
                 }
 

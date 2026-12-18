@@ -47,6 +47,9 @@ public final class ProfileWallSetup {
     private int mode;
     private TLRPC.Chat group;
     private boolean stopped;
+    // Attaching or disabling a wall only edits the bio: a pending group creation is kept.
+    private boolean creating = true;
+    private int doneMessage = R.string.WallSetupDone;
 
     public static boolean hasPending(BaseFragment fragment) {
         return fragment.getMessagesController().getMainSettings().contains("wallSetup_" + fragment.getUserConfig().getClientUserId());
@@ -148,18 +151,49 @@ public final class ProfileWallSetup {
                 validation.setText(getString(R.string.WallSetupTooLong));
                 return;
             }
-            if (!running.add(self)) return;
+            if (running.contains(self)) return;
             AndroidUtilities.hideKeyboard(link);
             dialog.dismiss();
-            progress = new AlertDialog(fragment.getContext(), AlertDialog.ALERT_TYPE_SPINNER);
-            progress.setOnCancelListener(ignored -> stopped = true);
-            if (fragment.showDialog(progress) == null) {
-                running.remove(self);
-                return;
-            }
-            progress.setCanceledOnTouchOutside(false);
-            readBio(resume ? () -> loadGroup(false) : this::checkAddress);
+            if (begin()) readBio(resume ? () -> loadGroup(false) : this::checkAddress);
         });
+    }
+
+    /** Uses a public group the user created: its settings stay, only its link goes into the bio. */
+    public void attach(TLRPC.Chat chat) {
+        address = ChatObject.getPublicUsername(chat);
+        if (chat == null || !chat.megagroup || !chat.creator || !ProfileWallLink.validAddress(address)) {
+            BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.WallSetupMismatch)).show();
+            return;
+        }
+        address = address.toLowerCase(Locale.ROOT);
+        about = ProfileWallLink.append(original, address, controller.getAboutLimit());
+        if (about == null) {
+            BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.WallSetupTooLong)).show();
+            return;
+        }
+        creating = false;
+        if (begin()) readBio(this::saveBio);
+    }
+
+    /** Takes the wall link out of the bio. The group and its posts stay in Telegram. */
+    public void disable() {
+        about = ProfileWallLink.remove(original);
+        if (about == null) return;
+        creating = false;
+        doneMessage = R.string.WallSetupDisabled;
+        if (begin()) readBio(this::saveBio);
+    }
+
+    private boolean begin() {
+        if (!running.add(self)) return false;
+        progress = new AlertDialog(fragment.getContext(), AlertDialog.ALERT_TYPE_SPINNER);
+        progress.setOnCancelListener(ignored -> stopped = true);
+        if (fragment.showDialog(progress) == null) {
+            running.remove(self);
+            return false;
+        }
+        progress.setCanceledOnTouchOutside(false);
+        return true;
     }
 
     // Do not cancel a group creation on screen rotation. Record its ID before any subsequent RPC.
@@ -220,7 +254,7 @@ public final class ProfileWallSetup {
             TLRPC.UserFull info = ((TLRPC.TL_users_userFull) response).full_user;
             String remote = info.about == null ? "" : info.about;
             if (!original.equals(remote)) {
-                if (hasPending(fragment) && remote.equals(about) && prefs.getBoolean(key + "_public", false)) {
+                if (creating && hasPending(fragment) && remote.equals(about) && prefs.getBoolean(key + "_public", false)) {
                     forget();
                     updateLocal(remote);
                     finish(0, remote);
@@ -342,7 +376,7 @@ public final class ProfileWallSetup {
         request.about = about;
         send(request, result -> {
             updateLocal(about);
-            forget();
+            if (creating) forget();
             finish(0, about);
         });
     }
@@ -374,10 +408,10 @@ public final class ProfileWallSetup {
         if (fragment.getParentActivity() == null) return;
         done.run(text);
         if (error == 0) {
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, getString(R.string.WallSetupDone)).show();
+            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.contact_check, getString(doneMessage)).show();
         } else {
             String message = getString(error);
-            if (hasPending(fragment)) message += "\n" + getString(R.string.WallSetupPartial);
+            if (creating && hasPending(fragment)) message += "\n" + getString(R.string.WallSetupPartial);
             BulletinFactory.of(fragment).createErrorBulletin(message).show();
         }
     }
