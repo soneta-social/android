@@ -1249,6 +1249,7 @@ public class ChatActivity extends BaseFragment implements
 
     public final static int OPTION_RETRY = 0;
     public final static int OPTION_DELETE = 1;
+    private static final int OPTION_SAVE_ROUND = 9002;
     private static final int OPTION_READ_LATER = 9001;
     public final static int OPTION_FORWARD = 2;
     public final static int OPTION_COPY = 3;
@@ -32627,6 +32628,7 @@ public class ChatActivity extends BaseFragment implements
                         case OPTION_SAVE_TO_GALLERY2:
                         case OPTION_SAVE_TO_DOWNLOADS_OR_MUSIC:
                         case OPTION_SHARE:
+                        case OPTION_SAVE_ROUND:
                         case OPTION_READ_LATER:
                         case OPTION_FORWARD:
                         case OPTION_REPLY:
@@ -35031,6 +35033,11 @@ public class ChatActivity extends BaseFragment implements
                 createDeleteMessagesAlert(selectedObject, selectedObjectGroup, true);
                 break;
             }
+            case OPTION_SAVE_ROUND:
+                ArrayList<MessageObject> rounds = new ArrayList<>();
+                rounds.add(selectedObject);
+                getSendMessagesHelper().sendMessage(rounds, getUserConfig().getClientUserId(), false, false, true, 0, 0);
+                break;
             case OPTION_READ_LATER:
                 ReadLaterActivity.toggle(this, selectedObject);
                 break;
@@ -47721,6 +47728,13 @@ public class ChatActivity extends BaseFragment implements
                     && !message.isExpiredStory()
                     && message.type != MessageObject.TYPE_STORY_MENTION
                     && message.type != MessageObject.TYPE_GIFT_STARS;
+                if (canForward && selectedObject.isRoundVideo() && !selectedObject.isSecretMedia()
+                        && selectedObject.getId() > 0 && !isInScheduleMode() && !DialogObject.isEncryptedDialog(dialog_id)
+                        && dialog_id != getUserConfig().getClientUserId() && selectedObject.messageOwner.media.ttl_seconds == 0) {
+                    items.add(getString(R.string.SavedRoundsSave));
+                    options.add(OPTION_SAVE_ROUND);
+                    icons.add(R.drawable.msg_fave);
+                }
                 if (canForward && ReadLaterActivity.canSave(selectedObject)) {
                     items.add(LocaleController.getString(ReadLaterActivity.label(selectedObject)));
                     options.add(OPTION_READ_LATER);

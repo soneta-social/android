@@ -1040,7 +1040,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 if (curPage != lastKnownPage) {
                     lastKnownPage = curPage;
                     boolean prevOpen = stickersTabOpen;
-                    stickersTabOpen = curPage == 1 || curPage == 2;
+                    stickersTabOpen = curPage == 1 || curPage == 2 || curPage == 3;
                     boolean prevOpen2 = emojiTabOpen;
                     emojiTabOpen = curPage == 0;
                     if (stickersExpanded) {
@@ -17020,6 +17020,12 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
 
             public void onGifSelected(View view, Object gif, String query, Object parent, boolean notify, int scheduleDate, int scheduleRepeatPeriod, MediaController.PhotoEntry entry, boolean invertMedia) {
+                boolean round = gif instanceof TLRPC.Document && MessageObject.isRoundVideoDocument((TLRPC.Document) gif);
+                if (round && (!sendRoundEnabled || parentFragment == null || !parentFragment.canSendMessage()
+                        || parentFragment.getCurrentUserInfo() != null && parentFragment.getCurrentUserInfo().voice_messages_forbidden)) {
+                    android.widget.Toast.makeText(getContext(), getString(R.string.SavedRoundsForbidden), android.widget.Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 if (replyingQuote != null && parentFragment != null && replyingQuote.outdated) {
                     parentFragment.showQuoteMessageUpdate();
                     return;
@@ -17088,7 +17094,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                                     SendMessagesHelper.prepareSendingMedia(AccountInstance.getInstance(currentAccount), photos, dialog_id, replyingMessageObject, getThreadMessage(), null, replyingQuote, false, false, editingMessageObject, notify, scheduleDate, scheduleRepeatPeriod, 0, false, null, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, effectId, invertMedia, stars, getSendMonoForumPeerId(),  getSendMessageSuggestionParams());
                                 } else {
                                     SendMessagesHelper.getInstance(currentAccount).sendSticker(document, query, dialog_id, entry != null ? entry.caption : null, videoEditedInfo, replyingMessageObject, getThreadMessage(), storyItem, replyingQuote, null, notify, scheduleDate, scheduleRepeatPeriod, false, parent, parentFragment != null ? parentFragment.getMessageChatSendParams() : null, stars, getSendMonoForumPeerId(), getSendMessageSuggestionParams(), invertMedia);
-                                    MediaDataController.getInstance(currentAccount).addRecentGif(document, (int) (System.currentTimeMillis() / 1000), true);
+                                    if (!round) MediaDataController.getInstance(currentAccount).addRecentGif(document, (int) (System.currentTimeMillis() / 1000), true);
                                     if (DialogObject.isEncryptedDialog(dialog_id)) {
                                         accountInstance.getMessagesController().saveGif(parent, document);
                                     }
@@ -17784,7 +17790,9 @@ public class ChatActivityEnterView extends FrameLayout implements
             } else if (messageEditText != null && !TextUtils.isEmpty(messageEditText.getText())) {
                 nextIcon = ChatActivityEnterViewAnimatedIconView.State.SMILE;
             } else {
-                if (currentPage == 1) {
+                if (currentPage == 3 && allowStickers && allowGifs && parentFragment != null && !parentFragment.isSecretChat()) {
+                    nextIcon = ChatActivityEnterViewAnimatedIconView.State.SAVED_ROUNDS;
+                } else if (currentPage == 1) {
                     nextIcon = ChatActivityEnterViewAnimatedIconView.State.STICKER;
                 } else {
                     nextIcon = ChatActivityEnterViewAnimatedIconView.State.GIF;
@@ -17797,6 +17805,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             nextIcon = ChatActivityEnterViewAnimatedIconView.State.SMILE;
         }
 
+        emojiButton.setContentDescription(getString(nextIcon == ChatActivityEnterViewAnimatedIconView.State.SAVED_ROUNDS
+                ? R.string.LocalVideoCache : R.string.AccDescrEmojiButton));
         emojiButton.setState(nextIcon, animated);
         onEmojiIconChanged(nextIcon);
     }

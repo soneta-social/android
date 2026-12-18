@@ -92,6 +92,7 @@ import androidx.viewpager.widget.ViewPager;
 
 import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.CompoundEmoji;
 import org.telegram.messenger.DocumentObject;
@@ -194,6 +195,9 @@ public class EmojiView extends FrameLayout implements
     private final static int TAB_EMOJI = 0;
     private final static int TAB_GIFS = 1;
     private final static int TAB_STICKERS = 2;
+    private static final int TAB_VIDEOS = 3;
+    private FrameLayout videosContainer;
+    private SavedRoundVideos savedRounds;
 
     public int emojiCacheType = AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD;
 
@@ -295,7 +299,7 @@ public class EmojiView extends FrameLayout implements
                 currentTabs.add(allTabs.get(i));
             } if (allTabs.get(i).type == TAB_GIFS && allowGifs) {
                 currentTabs.add(allTabs.get(i));
-            }  if (allTabs.get(i).type == TAB_STICKERS && allowStickers) {
+            }  if (allTabs.get(i).type == TAB_STICKERS && allowStickers || allTabs.get(i).type == TAB_VIDEOS && allowEmoji && allowStickers && allowGifs) {
                 currentTabs.add(allTabs.get(i));
             }
         }
@@ -2579,6 +2583,13 @@ public class EmojiView extends FrameLayout implements
         }
 
         currentTabs.clear();
+        if (needStickers && needGif && fragment instanceof ChatActivity
+                && !DialogObject.isEncryptedDialog(((ChatActivity) fragment).getDialogId())) {
+            Tab videos = new Tab();
+            videos.type = TAB_VIDEOS;
+            videos.view = videosContainer = new FrameLayout(context);
+            allTabs.add(videos);
+        }
         currentTabs.addAll(allTabs);
 
         pager = new ViewPager(context) {
@@ -2613,6 +2624,8 @@ public class EmojiView extends FrameLayout implements
                         }
                     } else if (item == 1) {
                         gifGridView.smoothScrollToPosition(0);
+                    } else if (item == TAB_VIDEOS) {
+                        if (savedRounds != null) savedRounds.scrollToTop();
                     } else {
                         stickersGridView.smoothScrollToPosition(1);
                     }
@@ -2743,7 +2756,14 @@ public class EmojiView extends FrameLayout implements
                     saveNewPage();
                     showBackspaceButton(position == 0, true);
                     showStickerSettingsButton(position == 2 && (shouldDrawBackground || shouldDrawStickerSettings), true);
-                    if (delegate.isSearchOpened()) {
+                    if (position == TAB_VIDEOS) {
+                        if (savedRounds == null) {
+                            savedRounds = new SavedRoundVideos((ChatActivity) fragment, resourcesProvider,
+                                    (view, message) -> delegate.onGifSelected(view, message.getDocument(), null, message, true, 0, 0));
+                            videosContainer.addView(savedRounds, LayoutHelper.createFrame(-1, -1));
+                        }
+                        if (delegate.isSearchOpened()) closeSearch(false);
+                    } else if (delegate.isSearchOpened()) {
                         if (position == 0) {
                             if (emojiSearchField != null) {
                                 emojiSearchField.searchEditText.requestFocus();
@@ -4612,7 +4632,7 @@ public class EmojiView extends FrameLayout implements
         if (stickersTabContainer == null) {
             return;
         }
-        boolean visible = getVisibility() == View.VISIBLE && stickersContainerAttached && delegate.getProgressToSearchOpened() != 1f;
+        boolean visible = getVisibility() == View.VISIBLE && stickersContainerAttached && stickersContainer.getX() + stickersContainer.getWidth() > pager.getScrollX() && delegate.getProgressToSearchOpened() != 1f;
         stickersTabContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
 
         if (visible) {
@@ -5576,7 +5596,9 @@ public class EmojiView extends FrameLayout implements
         }
         int newPage;
         int currentItem = pager.getCurrentItem();
-        if (currentItem == 2) {
+        if (currentItem == TAB_VIDEOS) {
+            newPage = TAB_VIDEOS;
+        } else if (currentItem == 2) {
             newPage = 1;
         } else if (currentItem == 1) {
             newPage = 2;
@@ -6191,6 +6213,9 @@ public class EmojiView extends FrameLayout implements
     }
 
     public void onOpen(boolean forceEmoji, boolean groupEmojiHintWasVisible) {
+        if (currentPage == TAB_VIDEOS && currentTabs.size() <= TAB_VIDEOS) {
+            currentPage = 0;
+        }
         if (currentPage != 0 && stickersBanned) {
             currentPage = 0;
         }
@@ -6218,6 +6243,10 @@ public class EmojiView extends FrameLayout implements
                     }
                 }, 350);
             }
+        } else if (currentPage == TAB_VIDEOS) {
+            showBackspaceButton(false, false);
+            showStickerSettingsButton(false, false);
+            if (pager.getCurrentItem() != TAB_VIDEOS) pager.setCurrentItem(TAB_VIDEOS, false);
         } else if (currentPage == 1) {
             showBackspaceButton(false, false);
             showStickerSettingsButton(shouldDrawBackground || shouldDrawStickerSettings, false);
@@ -8690,7 +8719,7 @@ public class EmojiView extends FrameLayout implements
 
         @Override
         public boolean canScrollToTab(int position) {
-            if ((position == 1 || position == 2) && stickersBanned) {
+            if (position != TAB_EMOJI && stickersBanned) {
                 showStickerBanHint(true, false, position == 1);
                 return false;
             }
@@ -8718,12 +8747,18 @@ public class EmojiView extends FrameLayout implements
                     return getString(R.string.AccDescrGIFs);
                 case 2:
                     return getString(R.string.AccDescrStickers);
+                case TAB_VIDEOS:
+                    return getString(R.string.LocalVideoCache);
             }
             return null;
         }
 
         @Override
         public int getTabPadding(int position) {
+            if (currentTabs.size() == 4) {
+                // Leave room for the selection pill and the rounded panel ends.
+                return dp(position == 0 || position == currentTabs.size() - 1 ? 18 : 9);
+            }
             return AndroidUtilities.dp(position == 1 ? 12 : 18);
         }
 

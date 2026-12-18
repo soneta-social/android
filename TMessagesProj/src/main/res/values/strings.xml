@@ -12166,4 +12166,8 @@
     <string name="ReaderSmaller">Decrease font size</string>
     <string name="ReaderLarger">Increase font size</string>
     <string name="ReaderReveal">Reveal spoilers</string>
+    <string name="SavedRoundsSave">Save to Saved Messages</string>
+    <string name="SavedRoundsEmpty">Forward video messages to Saved Messages to see them here.</string>
+    <string name="SavedRoundsDelete">Delete this video message from Saved Messages on all devices?</string>
+    <string name="SavedRoundsForbidden">You can’t send video messages in this chat.</string>
 </resources>
