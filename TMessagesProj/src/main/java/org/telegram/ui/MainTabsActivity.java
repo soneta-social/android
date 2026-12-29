@@ -97,33 +97,36 @@ import me.vkryl.android.animator.FactorAnimator;
 
 public class MainTabsActivity extends ViewPagerActivity implements NotificationCenter.NotificationCenterDelegate, FactorAnimator.Target {
 
-    public static final int TABS_COUNT = 4;
+    public static final int TABS_COUNT = 5;
     /**
-     * The first two pages follow the news_feed app config: News, Chats when it lets this user have News; Chats, Contacts
-     * when it doesn't. The app starts at Chats either way ({@link #getStartPosition}).
+     * Clips sits between News and Chats or between Chats and Contacts
+     * depending on the News configuration. The app starts at Chats either way ({@link #getStartPosition}).
      */
     private int positionChats() {
-        return newsTabShown ? 1 : 0;
+        return newsTabShown ? 2 : 0;
     }
     private int positionNewsOrContacts() {
-        return newsTabShown ? 0 : 1;
+        return newsTabShown ? 0 : 2;
     }
+    private static final int POSITION_CLIPS = 1;
     /** Settings, or Calls when the user asked for that tab; with News there is no Calls tab. */
-    private static final int POSITION_CALLS_OR_SETTINGS = 2;
-    private static final int POSITION_PROFILE = 3;
+    private static final int POSITION_CALLS_OR_SETTINGS = 3;
+    private static final int POSITION_PROFILE = 4;
 
     private static final int INDEX_CHATS = 0;
     private static final int INDEX_NEWS = 1;
     private static final int INDEX_CONTACTS = 2;
     private static final int INDEX_SETTINGS = 3;
     private static final int INDEX_CALLS = 4;
-    private static final int INDEX_PROFILE = 5;
+    private static final int INDEX_CLIPS = 5;
+    private static final int INDEX_PROFILE = 6;
 
-    /** The tabs left to right: News before Chats, Contacts after it (only one of the two is shown). */
-    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
+    /** Clips moves behind Chats when Contacts replaces News. */
+    private static final int[] TABS_ORDER = {INDEX_NEWS, INDEX_CLIPS, INDEX_CHATS, INDEX_CONTACTS, INDEX_SETTINGS, INDEX_CALLS, INDEX_PROFILE};
 
     private int indexToPosition(int index) {
         switch (index) {
+            case INDEX_CLIPS: return POSITION_CLIPS;
             case INDEX_CHATS: return positionChats();
             case INDEX_NEWS:
             case INDEX_CONTACTS: return positionNewsOrContacts();
@@ -139,7 +142,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
      */
     private boolean newsTabShown, callsTabShown;
     // [SONETA-LOCAL-FEED] News's feed is built on the device (the server gives this account none): a change makes News anew.
-    private boolean newsFeedLocal;
+    private boolean newsFeedLocal, clipsFeedLocal;
     /** A News change came while the pager moved: it is applied at the scroll's end. */
     private boolean optionalTabsPending;
     /** Pages of a kind that is no longer theirs: each is dropped once the pager rests on another page, see {@link #checkReplacedFragments}. */
@@ -173,6 +176,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         // the pages are made by these two, and checkOptionalTabs() keeps them, the tabs and the pages together
         newsTabShown = getMessagesController().newsTabShown();
         newsFeedLocal = !getMessagesController().newsFeedAllowed();
+        clipsFeedLocal = newsFeedLocal || !getUserConfig().isPremium();
         callsTabShown = getMessagesController().callsTabShown();
 
         Bulletin.Delegate delegate = new Bulletin.Delegate() {
@@ -380,6 +384,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabs = new GlassTabView[INDEX_PROFILE + 1];
         tabs[INDEX_CHATS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CHATS, R.string.MainTabsChats);
+        tabs[INDEX_CLIPS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CLIPS, R.string.ClipsTitle);
         tabs[INDEX_NEWS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.NEWS, R.string.NewsTitle);
         tabs[INDEX_CONTACTS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.CONTACTS, R.string.MainTabsContacts);
         tabs[INDEX_SETTINGS] = GlassTabView.createMainTab(context, resourceProvider, GlassTabView.TabAnimation.SETTINGS, R.string.Settings);
@@ -392,6 +397,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
         tabsView.addTabToIgnoreClick(tabs[INDEX_CHATS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_NEWS]);
+        tabsView.addTabToIgnoreClick(tabs[INDEX_CLIPS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CONTACTS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_CALLS]);
         tabsView.addTabToIgnoreClick(tabs[INDEX_PROFILE]);
@@ -906,6 +912,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
+        if (position == POSITION_CLIPS) return new ClipsActivity(clipsFeedLocal);
         if (position == positionNewsOrContacts()) {
             if (newsTabShown) {
                 return new NewsActivity(newsFeedLocal);
@@ -975,6 +982,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     /* */
 
     public GlassTabView[] tabs;
+
+    void showClipsOrChats(boolean clips) {
+        int position = clips ? POSITION_CLIPS : positionChats();
+        selectTab(position, true);
+        viewPager.scrollToPosition(position);
+    }
 
     public void selectTab(int position, boolean animated) {
         if (tabsView != null && tabsView.isMinimized() && position != minimizedPosition) {
@@ -1156,14 +1169,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         final boolean local = !getMessagesController().newsFeedAllowed();
         final boolean newsChanged = news != newsTabShown, callsChanged = calls != callsTabShown;
         final boolean feedChanged = local != newsFeedLocal;
-        if (!newsChanged && !callsChanged && !feedChanged) {
+        final boolean clipsLocal = local || !getUserConfig().isPremium();
+        final boolean clipsChanged = clipsLocal != clipsFeedLocal;
+        if (!newsChanged && !callsChanged && !feedChanged && !clipsChanged) {
             return;
         }
         if (destroyed) {
             return; // a deferred check after the tabs were closed
         }
         if (newsChanged && fragmentView != null && viewPager != null && (viewPager.isTouch() || viewPager.isManualScrolling())) {
-            // News moves Chats between the first and the second page: the pages swap only while the pager rests. A second
+            // News moves Chats between the first and the third page: the pages swap only while the pager rests. A second
             // page left from a drag the pager refused doesn't hold it up: setPosition() removes it.
             optionalTabsPending = true;
             return;
@@ -1171,6 +1186,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         newsTabShown = news;
         callsTabShown = calls;
         newsFeedLocal = local;
+        clipsFeedLocal = clipsLocal;
         if (feedChanged && !newsChanged && newsTabShown) {
             // [SONETA-LOCAL-FEED] The server's feed came (Premium, news_feed) or went: News is made anew with the other feed.
             replaceFragmentAtPosition[positionNewsOrContacts()] = true;
@@ -1178,12 +1194,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (newsChanged) {
             // Chats and the page that was News or Contacts change places, each with its fragment (Chats keeps its state
             // and stays on screen if it was); then that page, of the wrong kind now, is replaced as Calls or Settings is.
-            swapFragmentPositions(0, 1);
+            swapFragmentPositions(0, 2);
             final boolean replaceFirst = replaceFragmentAtPosition[0];
-            replaceFragmentAtPosition[0] = replaceFragmentAtPosition[1];
-            replaceFragmentAtPosition[1] = replaceFirst;
+            replaceFragmentAtPosition[0] = replaceFragmentAtPosition[2];
+            replaceFragmentAtPosition[2] = replaceFirst;
             replaceFragmentAtPosition[positionNewsOrContacts()] = true;
         }
+        if (clipsChanged) replaceFragmentAtPosition[POSITION_CLIPS] = true;
         if (callsChanged) replaceFragmentAtPosition[POSITION_CALLS_OR_SETTINGS] = true;
         if (fragmentView != null && tabsView != null) {
             checkUi_optionalTabsVisible(fragmentView.isAttachedToWindow());
@@ -1232,6 +1249,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUi_optionalTabsVisible(boolean animated) {
         if (tabsView != null) {
+            int clipsIndex = newsTabShown ? 1 : 2;
+            if (tabsView.indexOfChild(tabs[INDEX_CLIPS]) != clipsIndex) {
+                tabsView.removeView(tabs[INDEX_CLIPS]);
+                tabsView.addView(tabs[INDEX_CLIPS], clipsIndex);
+            }
             tabsView.setViewVisible(tabs[INDEX_NEWS], newsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_CONTACTS], !newsTabShown, animated);
             tabsView.setViewVisible(tabs[INDEX_SETTINGS], !callsTabShown, animated);

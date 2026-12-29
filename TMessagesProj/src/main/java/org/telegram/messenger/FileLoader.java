@@ -284,6 +284,10 @@ public class FileLoader extends BaseController {
         return reference;
     }
 
+    public void releaseFileReference(int reference) {
+        parentObjectReferences.remove(reference);
+    }
+
     public Object getParentObject(int reference) {
         return parentObjectReferences.get(reference);
     }

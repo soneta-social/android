@@ -12196,4 +12196,8 @@
     <string name="WallSetupDisable">Disable wall</string>
     <string name="WallSetupDisableInfo">Soneta will remove the Wall link from your bio. The group and its posts stay in Telegram, and you can add it again later.</string>
     <string name="WallSetupDisabled">Wall removed from your profile.</string>
+    <string name="ClipsTitle">Clips</string>
+    <string name="ClipsEmpty">No clips found. Tap to try again.</string>
+    <string name="ClipsEmptyAdded">No clips from your channels yet. Tap to refresh.</string>
+    <string name="ClipsWatch">Watch in Chats</string>
 </resources>
